@@ -8,7 +8,6 @@ wheels/
 
 .idea
 .python-version
-pyproject.toml
 
 # Virtual environments
 .venv

@@ -1,149 +1,142 @@
-# 🔐 密码本 (SecretBook)
+# 🔐 SecretBook 密码本
 
-一个简单、安全、易用的本地密码管理工具，界面简洁，ui美观。
+<div align="center">
 
-![Logo](assets/logo.svg)
+[![CI](https://github.com/kyrenbo/SecretBook/actions/workflows/ci.yml/badge.svg)](https://github.com/kyrenbo/SecretBook/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.9%2B-blue)
+![License](https://img.shields.io/badge/License-Apache%202.0-green)
+![Tests](https://img.shields.io/badge/tests-39%20passing-brightgreen)
+
+**一个简单、安全、易用的本地密码管理工具**
+
+A simple, secure, and easy-to-use local password manager built with Python + PySide6.
+
+[功能特性](#-功能特性) · [安全设计](#️-安全设计) · [快速开始](#-快速开始) · [English](#english)
+
+</div>
+
+---
 
 ## 📸 界面截图
 
-### 登录界面
-![登录界面](assets/login.png)
+| 登录界面 | 主界面 |
+| :---: | :---: |
+| ![登录界面](assets/login.png) | ![主界面](assets/main.png) |
+| **添加密码** | |
+| ![添加密码](assets/add.png) | |
 
-### 主界面
-![主界面](assets/main.png)
+## ✨ 功能特性
 
-### 添加密码
-![添加密码](assets/add.png)
-
-## ✨ 功能特点
-
-- 🔒 **本地加密存储** - 所有密码数据都在本地加密保存，确保隐私安全
-- 👤 **多用户支持** - 支持多个用户账户，每个用户的数据完全隔离
-- 🔍 **智能搜索** - 支持按网站、用户名、备注等字段快速搜索
-- 📂 **分类管理** - 支持密码分类，便于组织和管理
-- 👁️ **安全查看** - 密码默认隐藏，点击查看时临时显示
+- 🔒 **本地加密存储** - 所有密码数据经认证加密后仅保存在本地，不联网、不上传
+- 👤 **多用户支持** - 多个用户账户，数据完全隔离
+- 🔍 **智能搜索** - 按网站、用户名、备注等字段快速过滤
+- 📂 **分类管理** - 自定义分类，支持按分类筛选
+- 👁️ **安全查看** - 密码默认隐藏，点击临时显示
 - 📋 **一键复制** - 快速复制密码到剪贴板
-- 📤 **导入导出** - 支持密码数据的备份和恢复
-- 🎨 **现代界面** - 简洁美观的用户界面，支持深色主题
+- 📤 **加密备份** - 导出文件使用独立口令加密，可在任意设备恢复
+- 🎨 **现代界面** - 简洁美观，支持深色主题
+
+## 🛡️ 安全设计
+
+SecretBook 认真对待密码安全。v1.1 完成了全面安全加固（详见 [CHANGELOG](CHANGELOG.md)）：
+
+```
+登录口令 ──PBKDF2-SHA256(600k次, 独立随机盐)──▶ 口令哈希   （仅校验登录）
+登录口令 ──PBKDF2-SHA256(600k次, 另一随机盐)───▶ Fernet密钥 （加密所有数据）
+```
+
+- **密钥派生自登录密码**：数据加密密钥经 PBKDF2-HMAC-SHA256（600,000 次迭代，OWASP 2023 建议值）从登录密码派生，每账号独立随机盐
+- **认证加密**：数据使用 Fernet（AES-128-CBC + HMAC-SHA256）加密，篡改可被检测
+- **口令哈希安全存储**：PBKDF2 + 独立盐 + 恒定时间比较，抗彩虹表与时序攻击
+- **独立导出口令**：备份文件与账号密钥解耦，跨设备、跨账号均可凭口令恢复
+- **原子写入**：配置文件写入防中断损坏，单条数据损坏不影响整体
+- **自动迁移**：v1.0 用户首次登录自动升级加密方案，旧备份仍可导入
+
+完整威胁模型与已知边界见 [SECURITY.md](SECURITY.md)。
 
 ## 🚀 快速开始
 
 ### 环境要求
 
-- Python 3.8+
-- PySide6
-- cryptography
+- Python 3.9+
 
-### 安装依赖
+### 从源码运行
 
 ```bash
+git clone https://github.com/kyrenbo/SecretBook.git
+cd SecretBook
 pip install PySide6 cryptography
-```
-
-### 运行应用
-
-```bash
 python main.py
 ```
 
-## 📁 项目结构
-SecretBook/
-├── assets/                 # 资源文件
-│   └── logo.svg           # 应用图标
-├── ui/                    # 用户界面
-│   ├── components/        # UI组件
-│   │   ├── menu_manager.py
-│   │   ├── password_table.py
-│   │   └── toolbar.py
-│   ├── handlers/          # 业务逻辑处理器
-│   │   ├── import_export_handler.py
-│   │   └── password_handler.py
-│   ├── login_dialog.py    # 登录对话框
-│   ├── main_window.py     # 主窗口
-│   └── password_dialog.py # 密码编辑对话框
-├── utils/                 # 工具模块
-│   ├── crypto.py          # 加密解密
-│   ├── data_manager.py    # 数据管理
-│   └── styles.py          # 样式管理
-├── main.py               # 应用入口
-└── README.md             # 项目说明
+### 打包为可执行文件
 
-
-## 🔧 主要功能
-
-### 用户管理
-- 用户注册和登录
-- 密码验证和会话管理
-- 安全注销功能
-
-### 密码管理
-- 添加、编辑、删除密码记录
-- 密码字段包括：网站/应用、用户名、密码、网址、分类、备注
-- 支持密码强度检查和生成建议
-
-### 数据安全
-- 使用 AES 加密算法保护数据
-- 基于用户密码的密钥派生
-- 本地存储，不依赖云服务
-
-### 用户体验
-- 直观的图形界面
-- 快捷键支持
-- 状态提示和错误处理
-- 响应式布局设计
-
-## 🛡️ 安全特性
-
-1. **端到端加密** - 数据在存储前就已加密
-2. **密钥派生** - 使用 PBKDF2 从用户密码派生加密密钥
-3. **本地存储** - 所有数据都保存在本地，不上传到任何服务器
-4. **会话管理** - 自动注销和会话超时保护
-5. **密码隐藏** - 界面中的密码默认隐藏显示
-
-## 📝 使用说明
-
-1. **首次使用**：运行程序后创建新用户账户
-2. **登录**：使用用户名和密码登录
-3. **添加密码**：点击"添加密码"按钮，填写相关信息
-4. **查看密码**：点击表格中的"查看"按钮临时显示密码
-5. **复制密码**：点击"复制"按钮将密码复制到剪贴板
-6. **搜索过滤**：使用搜索框或分类下拉框过滤密码
-7. **导出备份**：通过菜单导出密码数据进行备份
-
-## 🔄 版本历史
-
-### v1.0.0
-- 基础密码管理功能
-- 用户账户系统
-- 加密存储
-- 搜索和分类功能
-- 导入导出功能
-
-## 🤝 贡献
-
-欢迎提交 Issue 和 Pull Request 来改进这个项目。
-
-## 📄 许可证
-
-本项目采用 MIT 许可证。详见 [LICENSE](LICENSE) 文件。
-
-## ⚠️ 免责声明
-
-本软件仅供学习和个人使用。请确保定期备份您的密码数据，开发者不对数据丢失承担责任。
-
-## 📞 联系方式
-
-如有问题或建议，请通过以下方式联系：
-
-- 提交 GitHub Issue
-- 发送邮件至开发者
-
----
-
-**记住：安全的密码管理是数字生活的基础！** 🔐
-
-## 打包
-```shell
+```bash
 pip install pyinstaller
 python -m PyInstaller --onefile --icon=assets/app.ico --windowed main.py
 ```
+
+### v1.0 老用户升级
+
+直接运行新版并登录，程序会自动将你的数据迁移到新的加密方案，无需任何手动操作。
+
+## 🧪 开发与测试
+
+```bash
+pip install pytest ruff
+pytest        # 39 个单元测试，无需安装 Qt
+ruff check .  # 代码检查
+```
+
+## 🗺️ 路线图
+
+- [x] v1.1.0 安全加固（密钥派生、随机盐、认证加密、透明迁移）
+- [ ] 自动锁定（可配置的空闲超时）
+- [ ] 内置密码强度评估与安全密码生成器
+- [ ] Have I Been Pwned 泄露查询（k-匿名）
+- [ ] 多语言支持（i18n）
+
+欢迎在 [Issues](https://github.com/kyrenbo/SecretBook/issues) 中提出建议。
+
+## 🔄 版本历史
+
+详见 [CHANGELOG.md](CHANGELOG.md)。
+
+## 🤝 贡献
+
+欢迎提交 Issue 和 Pull Request！请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 📄 许可证
+
+本项目采用 [Apache License 2.0](LICENSE) 许可证。
+
+## ⚠️ 免责声明
+
+本软件仅供学习和个人使用。请确保定期备份您的密码数据（请妥善保管导出口令，遗失将无法恢复备份内容），开发者不对数据丢失承担责任。
+
+---
+
+<a id="english"></a>
+## English
+
+**SecretBook** is a simple, secure, and easy-to-use local password manager built with Python and PySide6.
+
+### Highlights
+
+- All data stored locally with authenticated encryption (Fernet / AES-128-CBC + HMAC-SHA256) — no network, no cloud
+- Data encryption key derived from your login password via PBKDF2-HMAC-SHA256 (600,000 iterations, per-account random salt)
+- Login password verified with a separate PBKDF2 hash (constant-time comparison)
+- Encrypted backups protected by an independent export passphrase, restorable on any device
+- Atomic writes prevent vault corruption; corrupted records are isolated instead of breaking the vault
+- Seamless transparent migration from v1.0 on first login
+
+### Quick Start
+
+```bash
+git clone https://github.com/kyrenbo/SecretBook.git
+cd SecretBook
+pip install PySide6 cryptography
+python main.py
+```
+
+Requires Python 3.9+. UI is primarily Simplified Chinese. Licensed under Apache-2.0 — see [SECURITY.md](SECURITY.md) for the full threat model.
