@@ -13,6 +13,7 @@ class MenuManager(QObject):
     about_requested = Signal()
     auto_lock_changed = Signal(int)  # 分钟数，0=禁用
     health_report_requested = Signal()
+    clipboard_clear_changed = Signal(int)  # 1=开启 0=关闭
 
     def __init__(self, main_window):
         super().__init__()
@@ -66,6 +67,23 @@ class MenuManager(QObject):
             action.triggered.connect(
                 lambda checked, m=minutes: self._on_auto_lock_changed(m))
             auto_lock_menu.addAction(action)
+
+        settings_menu.addSeparator()
+
+        # 剪贴板自动清空开关（默认开）
+        clipboard_action = QAction('复制密码后 30 秒自动清空剪贴板', self.main_window)
+        clipboard_action.setCheckable(True)
+        clipboard_action.setChecked(bool(int(
+            QSettings('SecretBook', 'AppSettings').value('clipboard_auto_clear', 1))))
+        clipboard_action.triggered.connect(
+            lambda checked: self._on_clipboard_clear_changed(checked))
+        settings_menu.addAction(clipboard_action)
+
+    def _on_clipboard_clear_changed(self, checked: bool):
+        """保存剪贴板清空开关并广播"""
+        QSettings('SecretBook', 'AppSettings').setValue(
+            'clipboard_auto_clear', int(checked))
+        self.clipboard_clear_changed.emit(int(checked))
 
     def _on_auto_lock_changed(self, minutes: int):
         """保存自动锁定设置并广播"""

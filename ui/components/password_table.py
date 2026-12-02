@@ -16,6 +16,7 @@ class PasswordTableWidget(QTableWidget):
 
     # 信号定义
     password_copied = Signal(str)
+    clipboard_password_copied = Signal(str)  # 携带密码原文，供主窗口做自动清空
     password_edit_requested = Signal(dict)
     password_delete_requested = Signal(dict)
 
@@ -241,6 +242,8 @@ class PasswordTableWidget(QTableWidget):
         clipboard = QApplication.clipboard()
         clipboard.setText(password)
         self.password_copied.emit('密码已复制到剪贴板')
+        if password:
+            self.clipboard_password_copied.emit(password)
 
     def toggle_password_visibility(self, row):
         """切换密码可见性"""
