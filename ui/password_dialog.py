@@ -218,14 +218,16 @@ class PasswordGeneratorDialog(QDialog):
 class PasswordDialog(QDialog):
     """密码编辑对话框"""
 
-    def __init__(self, password_data=None):
+    def __init__(self, password_data=None, data_manager=None):
         super().__init__()
         self.password_data = password_data
+        self.data_manager = data_manager
         self.setup_ui()
         self.apply_styles()
 
         if password_data:
             self.load_data()
+            self._setup_history_button()
 
     def setup_ui(self):
         # 设置窗口图标
@@ -331,6 +333,13 @@ class PasswordDialog(QDialog):
 
         layout.addLayout(form_layout)
 
+        # 历史版本回滚按钮（编辑模式且有历史时显示，_setup_history_button 挂载）
+        self.revert_btn = QPushButton('⏪ 还原上一版本')
+        self.revert_btn.setToolTip('恢复本次编辑之前的密码内容')
+        self.revert_btn.clicked.connect(self.revert_previous)
+        self.revert_btn.setVisible(False)
+        layout.addWidget(self.revert_btn)
+
         # 按钮
         button_layout = QHBoxLayout()
         button_layout.setSpacing(15)
@@ -347,6 +356,31 @@ class PasswordDialog(QDialog):
         layout.addLayout(button_layout)
 
         self.setLayout(layout)
+
+    def _setup_history_button(self):
+        """编辑模式且有历史版本时显示回滚按钮"""
+        if not (self.password_data and self.data_manager):
+            return
+        try:
+            history = self.data_manager.get_password_history(self.password_data['id'])
+        except Exception:
+            history = []
+        if history:
+            self.revert_btn.setVisible(True)
+
+    def revert_previous(self):
+        """回滚到上一版本并关闭对话框（主窗口会刷新列表）"""
+        reply = QMessageBox.question(
+            self, '还原确认', '将恢复到上一版本的内容，当前输入会被丢弃。继续？',
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if reply != QMessageBox.Yes:
+            return
+        ok, message, _ = self.data_manager.revert_password(self.password_data['id'])
+        if ok:
+            QMessageBox.information(self, '还原成功', message)
+            self.accept()
+        else:
+            QMessageBox.warning(self, '还原失败', message)
 
     def _on_password_changed(self, text):
         """密码输入实时刷新强度条"""
@@ -422,6 +456,7 @@ class PasswordDialog(QDialog):
         self.gen_pwd_btn.setStyleSheet(StyleManager.get_secondary_button_style())
         self.url_edit.setStyleSheet(StyleManager.get_input_style())
         self.notes_edit.setStyleSheet(StyleManager.get_textarea_style())
+        self.revert_btn.setStyleSheet(StyleManager.get_secondary_button_style())
         self.save_btn.setStyleSheet(StyleManager.get_button_style())
         self.cancel_btn.setStyleSheet(StyleManager.get_secondary_button_style())
 
