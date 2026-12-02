@@ -1,6 +1,6 @@
 class StyleManager:
     """样式管理器"""
-    
+
     @staticmethod
     def get_input_style():
         """获取输入框样式"""
@@ -22,7 +22,7 @@ class StyleManager:
                 border-color: #c0c0c0;
             }
         """
-    
+
     @staticmethod
     def get_combobox_style():
         """获取下拉框样式"""
@@ -99,7 +99,7 @@ class StyleManager:
                 color: white;
             }
         """
-    
+
     @staticmethod
     def get_textarea_style():
         """获取文本域样式"""
@@ -122,7 +122,7 @@ class StyleManager:
                 border-color: #c0c0c0;
             }
         """
-    
+
     @staticmethod
     def get_button_style():
         """获取按钮样式"""
@@ -150,7 +150,7 @@ class StyleManager:
                 color: #666666;
             }
         """
-    
+
     @staticmethod
     def get_secondary_button_style():
         """获取次要按钮样式"""
@@ -174,7 +174,7 @@ class StyleManager:
                 background-color: #d8d8d8;
             }
         """
-    
+
     @staticmethod
     def get_danger_button_style():
         """获取危险按钮样式"""
@@ -197,7 +197,7 @@ class StyleManager:
                 background-color: #c62828;
             }
         """
-    
+
     @staticmethod
     def get_dialog_style():
         """获取对话框样式"""
@@ -212,7 +212,7 @@ class StyleManager:
                 margin: 5px 0px;
             }
         """
-    
+
     @staticmethod
     def get_main_window_style():
         """获取主窗口样式"""
@@ -235,7 +235,7 @@ class StyleManager:
                 font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
                 border-radius: 8px;
             }
-            QMessageBox QLabel { 
+            QMessageBox QLabel {
                 color: #333333;
                 font-size: 13px;
                 font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
