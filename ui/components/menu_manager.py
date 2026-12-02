@@ -12,6 +12,7 @@ class MenuManager(QObject):
     logout_requested = Signal()
     about_requested = Signal()
     auto_lock_changed = Signal(int)  # 分钟数，0=禁用
+    health_report_requested = Signal()
 
     def __init__(self, main_window):
         super().__init__()
@@ -26,11 +27,23 @@ class MenuManager(QObject):
         # 文件菜单
         self.create_file_menu(menubar)
 
+        # 工具菜单
+        self.create_tools_menu(menubar)
+
         # 设置菜单
         self.create_settings_menu(menubar)
 
         # 帮助菜单
         self.create_help_menu(menubar)
+
+    def create_tools_menu(self, menubar):
+        """创建工具菜单"""
+        tools_menu = menubar.addMenu('工具')
+
+        health_action = QAction('🏥 密码健康报告', self.main_window)
+        health_action.setShortcut('Ctrl+H')
+        health_action.triggered.connect(self.health_report_requested.emit)
+        tools_menu.addAction(health_action)
 
     def create_settings_menu(self, menubar):
         """创建设置菜单"""
