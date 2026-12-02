@@ -1,6 +1,6 @@
 import os
 
-from PySide6.QtCore import QEvent, QObject, QSettings
+from PySide6.QtCore import QEvent, QObject, QSettings, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
@@ -49,8 +49,19 @@ class MainWindow(QMainWindow):
         self.password_table = PasswordTableWidget()
         self.menu_manager = MenuManager(self)
 
-        # 空闲自动锁定守卫（间隔从设置读取，默认 10 分钟）
+        # 应用设置（一次创建，剪贴板/自动锁定共用）
         settings = QSettings('SecretBook', 'AppSettings')
+
+        # 剪贴板自动清空（复制密码 30 秒后，若剪贴板未被改动则清除）
+        self._clipboard_clear_timer = QTimer(self)
+        self._clipboard_clear_timer.setSingleShot(True)
+        self._clipboard_clear_timer.setInterval(30_000)
+        self._clipboard_clear_timer.timeout.connect(self._clear_copied_clipboard)
+        self._copied_secret = None
+        self.clipboard_clear_enabled = bool(int(
+            settings.value('clipboard_auto_clear', 1)))  # 默认开启
+
+        # 空闲自动锁定守卫（间隔从设置读取，默认 10 分钟）
         lock_minutes = int(settings.value('auto_lock_minutes', 10))
         self.session_guard = SessionGuard(lock_minutes, self)
         self.session_guard.lock_required.connect(self.force_lock)
@@ -135,6 +146,8 @@ class MainWindow(QMainWindow):
         self.menu_manager.about_requested.connect(self.show_about)
         self.menu_manager.auto_lock_changed.connect(self.session_guard.set_timeout)
         self.menu_manager.health_report_requested.connect(self.show_health_report)
+        self.password_table.clipboard_password_copied.connect(self.on_password_copied)
+        self.menu_manager.clipboard_clear_changed.connect(self.on_clipboard_clear_setting)
 
         # 处理器信号
         self.password_handler.passwords_updated.connect(self.load_passwords)
@@ -196,6 +209,28 @@ class MainWindow(QMainWindow):
         """展示密码健康报告"""
         dialog = HealthReportDialog(self.passwords, self)
         dialog.exec()
+
+    def on_password_copied(self, password: str):
+        """密码被复制：开启/重置 30 秒自动清空倒计时"""
+        if not self.clipboard_clear_enabled:
+            return
+        self._copied_secret = password
+        self._clipboard_clear_timer.start()
+
+    def on_clipboard_clear_setting(self, enabled: int):
+        """设置开关切换：关闭时停止倒计时并清除待清空记录"""
+        self.clipboard_clear_enabled = bool(enabled)
+        if not enabled:
+            self._clipboard_clear_timer.stop()
+            self._copied_secret = None
+
+    def _clear_copied_clipboard(self):
+        """30 秒到点：仅当剪贴板仍是被复制的密码（未被用户改写）才清除"""
+        current = QApplication.clipboard().text()
+        if self._copied_secret and current == self._copied_secret:
+            QApplication.clipboard().clear()
+            self.statusBar().showMessage('剪贴板中的密码已自动清除', 3000)
+        self._copied_secret = None
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         """应用级活动监听：鼠标/键盘/滚轮/窗口激活都会重置空闲计时"""
