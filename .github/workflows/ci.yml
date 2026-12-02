@@ -14,6 +14,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+        # GitHub ubuntu-24.04 镜像工具缓存不含 Python 3.9（setup-python 安装失败），
+        # 3.9 兼容性改在 Windows 上验证，Ubuntu 从 3.10 起
+        exclude:
+          - os: ubuntu-latest
+            python-version: "3.9"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
