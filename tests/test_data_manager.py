@@ -323,7 +323,7 @@ class TestPasswordHistory:
         self._setup_with_one(dm)
         dm.update_password(1, {'website': 'site', 'username': 'u',
                                'password': 'v2', 'notes': ''}, force_update=True)
-        ok, msg, data = dm.revert_password(1)
+        ok, _msg, data = dm.revert_password(1)
         assert ok and data['password'] == 'v1'
         current = dm.get_user_passwords()[0]
         assert current['password'] == 'v1'
