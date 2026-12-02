@@ -1,25 +1,50 @@
-from PySide6.QtWidgets import QMessageBox, QFileDialog
-from PySide6.QtCore import QObject, Signal
 from datetime import datetime
+
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import QFileDialog, QInputDialog, QLineEdit, QMessageBox
+
 
 class ImportExportHandler(QObject):
     """导入导出处理器"""
-    
+
     # 信号定义
     passwords_updated = Signal()
-    
+
     def __init__(self, data_manager, parent_window):
         super().__init__()
         self.data_manager = data_manager
         self.parent_window = parent_window
 
     def export_passwords(self):
-        """导出密码"""
+        """导出密码（使用独立导出口令加密，与登录密码无关）"""
         # 从主窗口获取密码数据
         passwords = self.parent_window.passwords
-        
+
         if not passwords:
             QMessageBox.information(self.parent_window, '提示', '没有密码数据可以导出')
+            return
+
+        # 设置导出口令（两次输入确认）
+        pwd, ok = QInputDialog.getText(
+            self.parent_window,
+            '设置导出口令',
+            '请设置导出口令（用于加密备份文件，导入时需输入）\n'
+            '注意：口令遗忘将无法恢复备份内容：',
+            QLineEdit.Password
+        )
+        if not ok:
+            return
+        if len(pwd) < 6:
+            QMessageBox.warning(self.parent_window, '警告', '导出口令长度至少6位')
+            return
+
+        confirm, ok = QInputDialog.getText(
+            self.parent_window, '确认导出口令', '请再次输入导出口令：', QLineEdit.Password
+        )
+        if not ok:
+            return
+        if confirm != pwd:
+            QMessageBox.warning(self.parent_window, '警告', '两次输入的口令不一致')
             return
 
         file_path, _ = QFileDialog.getSaveFileName(
@@ -30,11 +55,12 @@ class ImportExportHandler(QObject):
         )
 
         if file_path:
-            if self.data_manager.export_passwords(file_path):
+            if self.data_manager.export_passwords(file_path, pwd):
                 QMessageBox.information(
                     self.parent_window,
                     '导出成功',
-                    f'密码已成功导出到:\n{file_path}\n\n注意：导出文件已加密，只能通过本程序导入。'
+                    f'密码已成功导出到:\n{file_path}\n\n'
+                    f'注意：导出文件已用导出口令加密，请在其他设备导入时输入相同口令。'
                 )
             else:
                 QMessageBox.critical(self.parent_window, '导出失败', '导出密码时发生错误，请重试。')
@@ -66,8 +92,19 @@ class ImportExportHandler(QObject):
 
             merge_mode = (reply == QMessageBox.Yes)
 
+            # 询问导出口令（v1.0 旧格式备份可留空）
+            export_pwd, ok = QInputDialog.getText(
+                self.parent_window,
+                '导出口令',
+                '请输入导出时设置的口令\n（v1.0 版本导出的旧备份文件可留空）：',
+                QLineEdit.Password
+            )
+            if not ok:
+                return
+
             # 执行导入
-            success, message, duplicates = self.data_manager.import_passwords(file_path, merge_mode)
+            success, message, duplicates = self.data_manager.import_passwords(
+                file_path, export_pwd, merge_mode)
 
             if success:
                 if duplicates:
