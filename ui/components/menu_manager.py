@@ -1,4 +1,4 @@
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QSettings, Signal
 from PySide6.QtGui import QAction
 
 
@@ -11,6 +11,7 @@ class MenuManager(QObject):
     import_requested = Signal()
     logout_requested = Signal()
     about_requested = Signal()
+    auto_lock_changed = Signal(int)  # 分钟数，0=禁用
 
     def __init__(self, main_window):
         super().__init__()
@@ -25,8 +26,38 @@ class MenuManager(QObject):
         # 文件菜单
         self.create_file_menu(menubar)
 
+        # 设置菜单
+        self.create_settings_menu(menubar)
+
         # 帮助菜单
         self.create_help_menu(menubar)
+
+    def create_settings_menu(self, menubar):
+        """创建设置菜单"""
+        settings_menu = menubar.addMenu('设置')
+
+        auto_lock_menu = settings_menu.addMenu('空闲自动锁定')
+
+        self._lock_group = QAction(self.main_window)
+        self._lock_group.setExclusive(True)
+
+        settings = QSettings('SecretBook', 'AppSettings')
+        current = int(settings.value('auto_lock_minutes', 10))
+
+        options = [(0, '不启用'), (5, '5 分钟'), (10, '10 分钟'),
+                   (15, '15 分钟'), (30, '30 分钟')]
+        for minutes, label in options:
+            action = QAction(label, self.main_window)
+            action.setCheckable(True)
+            action.setChecked(minutes == current)
+            action.triggered.connect(
+                lambda checked, m=minutes: self._on_auto_lock_changed(m))
+            auto_lock_menu.addAction(action)
+
+    def _on_auto_lock_changed(self, minutes: int):
+        """保存自动锁定设置并广播"""
+        QSettings('SecretBook', 'AppSettings').setValue('auto_lock_minutes', minutes)
+        self.auto_lock_changed.emit(minutes)
 
     def apply_menu_styles(self, menubar):
         """应用菜单样式"""

@@ -36,7 +36,6 @@ class TestGeneratePassword:
 
     def test_symbols_charset_when_enabled(self):
         """多轮生成启用符号时至少一次出现符号（16位×30轮，概率上必然）"""
-        import string
         found_symbol = any(
             any(c in '!@#$%^&*()-_=+[]{};:,.<>?' for c in generate_password(
                 16, use_upper=False, use_lower=False, use_digits=False))
@@ -56,8 +55,9 @@ class TestGeneratePassword:
 
     def test_uses_secrets_not_random(self):
         """确保 import 的是 secrets（密码学安全源），不是 random"""
-        import utils.password_tools as pt
         import inspect
+
+        import utils.password_tools as pt
         src = inspect.getsource(pt.generate_password)
         assert 'secrets.choice' in src
         assert 'random.choice' not in src

@@ -1,5 +1,6 @@
 import os
 
+from PySide6.QtCore import QEvent, QObject, QSettings
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
@@ -11,6 +12,7 @@ from PySide6.QtWidgets import (
 
 from utils.data_manager import DataManager
 from utils.icon_manager import IconManager
+from utils.session_guard import SessionGuard
 from utils.styles import StyleManager
 
 from .components.menu_manager import MenuManager
@@ -45,6 +47,15 @@ class MainWindow(QMainWindow):
         self.toolbar = ToolbarWidget()
         self.password_table = PasswordTableWidget()
         self.menu_manager = MenuManager(self)
+
+        # 空闲自动锁定守卫（间隔从设置读取，默认 10 分钟）
+        settings = QSettings('SecretBook', 'AppSettings')
+        lock_minutes = int(settings.value('auto_lock_minutes', 10))
+        self.session_guard = SessionGuard(lock_minutes, self)
+        self.session_guard.lock_required.connect(self.force_lock)
+
+        # 应用级事件过滤器：任何用户交互都视为活动
+        QApplication.instance().installEventFilter(self)
 
     def setup_ui(self):
         """设置UI布局"""
@@ -121,6 +132,7 @@ class MainWindow(QMainWindow):
         self.menu_manager.import_requested.connect(self.import_export_handler.import_passwords)
         self.menu_manager.logout_requested.connect(self.password_handler.logout)
         self.menu_manager.about_requested.connect(self.show_about)
+        self.menu_manager.auto_lock_changed.connect(self.session_guard.set_timeout)
 
         # 处理器信号
         self.password_handler.passwords_updated.connect(self.load_passwords)
@@ -177,6 +189,26 @@ class MainWindow(QMainWindow):
     def show_status_message(self, message, timeout=2000):
         """显示状态消息"""
         self.statusBar().showMessage(message, timeout)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        """应用级活动监听：鼠标/键盘/滚轮/窗口激活都会重置空闲计时"""
+        if event.type() in (QEvent.MouseButtonPress, QEvent.MouseMove,
+                            QEvent.KeyPress, QEvent.KeyRelease,
+                            QEvent.Wheel, QEvent.WindowActivate):
+            self.session_guard.note_activity()
+        return super().eventFilter(watched, event)
+
+    def force_lock(self):
+        """空闲超时触发：提示后强制回登录界面"""
+        self.session_guard.stop()
+        self.statusBar().showMessage('长时间无操作，已自动锁定', 3000)
+        self.password_handler.force_logout()
+
+    def closeEvent(self, event):
+        """窗口关闭时停止守卫并移除事件过滤器"""
+        self.session_guard.stop()
+        QApplication.instance().removeEventFilter(self)
+        super().closeEvent(event)
 
     def show_about(self):
         """显示关于对话框"""

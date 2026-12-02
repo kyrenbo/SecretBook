@@ -123,11 +123,18 @@ class PasswordHandler(QObject):
         )
 
         if reply == QMessageBox.Yes:
-            self.parent_window.close()
-            # 重新显示登录对话框
-            login_dialog = LoginDialog(self.data_manager)
-            if login_dialog.exec() == QDialog.Accepted:
-                # 创建新的主窗口
-                from ..main_window import MainWindow
-                new_window = MainWindow(self.data_manager)
-                new_window.show()
+            self._switch_to_login()
+
+    def force_logout(self):
+        """强制注销（空闲自动锁定用）：不弹确认，直接回登录界面"""
+        self._switch_to_login()
+
+    def _switch_to_login(self):
+        """关闭主窗口并回到登录界面；登录成功则重建主窗口"""
+        self.parent_window.close()
+        login_dialog = LoginDialog(self.data_manager)
+        if login_dialog.exec() == QDialog.Accepted:
+            # 创建新的主窗口
+            from ..main_window import MainWindow
+            new_window = MainWindow(self.data_manager)
+            new_window.show()
