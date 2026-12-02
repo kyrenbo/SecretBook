@@ -20,6 +20,7 @@ from .components.password_table import PasswordTableWidget
 from .components.toolbar import ToolbarWidget
 from .handlers.import_export_handler import ImportExportHandler
 from .handlers.password_handler import PasswordHandler
+from .health_dialog import HealthReportDialog
 
 
 class MainWindow(QMainWindow):
@@ -133,6 +134,7 @@ class MainWindow(QMainWindow):
         self.menu_manager.logout_requested.connect(self.password_handler.logout)
         self.menu_manager.about_requested.connect(self.show_about)
         self.menu_manager.auto_lock_changed.connect(self.session_guard.set_timeout)
+        self.menu_manager.health_report_requested.connect(self.show_health_report)
 
         # 处理器信号
         self.password_handler.passwords_updated.connect(self.load_passwords)
@@ -189,6 +191,11 @@ class MainWindow(QMainWindow):
     def show_status_message(self, message, timeout=2000):
         """显示状态消息"""
         self.statusBar().showMessage(message, timeout)
+
+    def show_health_report(self):
+        """展示密码健康报告"""
+        dialog = HealthReportDialog(self.passwords, self)
+        dialog.exec()
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         """应用级活动监听：鼠标/键盘/滚轮/窗口激活都会重置空闲计时"""
