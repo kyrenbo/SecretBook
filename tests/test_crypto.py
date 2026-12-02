@@ -52,11 +52,20 @@ class TestPasswordHashing:
         assert CryptoManager.verify_password('secret', salt, h)
         assert not CryptoManager.verify_password('wrong', salt, h)
 
-    def test_hash_differs_from_key(self):
-        """口令哈希与加密密钥互不相同（不同用途域分离）"""
-        salt = CryptoManager.generate_salt()
-        assert CryptoManager.hash_password('p', salt) != \
-            CryptoManager.derive_key('p', salt).decode()
+    def test_hash_and_key_use_different_salts_in_record(self, tmp_path):
+        """用户记录中口令哈希盐与加密密钥盐分离（用途域分离）。
+
+        注意：不能用同一盐比较 hash_password 与 derive_key 的编码字符串——
+        两者是同一原始字节的 base64 与 urlsafe-base64 编码，当原始字节
+        恰好不含 +、/ 字符时两种编码字符串相同，会以 ~20% 概率随机失败。
+        真正的安全性质是"记录中两个盐互不相同"，而非编码字符串不同。
+        """
+        from utils.data_manager import DataManager
+
+        dm = DataManager(data_dir=str(tmp_path / '.sb'))
+        dm.register_user('a', 'p')
+        user = dm.load_users()['a']
+        assert user['login_salt'] != user['kdf_salt']
 
     def test_b64_format(self):
         salt = CryptoManager.generate_salt()
