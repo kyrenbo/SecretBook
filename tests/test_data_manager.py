@@ -337,7 +337,7 @@ class TestPasswordHistory:
 
     def test_revert_without_history_fails(self, dm):
         self._setup_with_one(dm)
-        ok, msg, _ = dm.revert_password(1)
+        ok, _msg, _ = dm.revert_password(1)
         assert not ok and '没有' in msg
 
     def test_history_encrypted_at_rest(self, dm):
