@@ -20,6 +20,8 @@ from .crypto import CryptoManager
 
 # 当前用户记录格式版本
 FORMAT_VERSION = 2
+# 密码历史版本保留上限
+HISTORY_LIMIT = 3
 
 
 class DataManager:
@@ -260,6 +262,56 @@ class DataManager:
         self.save_users(users)
         return True, "保存成功", None
 
+    def _decrypt_item(self, item: dict) -> Optional[dict]:
+        """解密单条记录；失败返回 None（不抛异常）"""
+        try:
+            plain = CryptoManager.decrypt_data(item['data'], self.encryption_key)
+            return json.loads(plain)
+        except Exception:
+            return None
+
+    def get_password_history(self, password_id: int) -> list:
+        """获取某条密码的历史版本（旧→新排序，不含当前版）"""
+        if not self.current_user:
+            return []
+        users = self.load_users()
+        for item in users[self.current_user]['passwords']:
+            if item['id'] == password_id:
+                out = []
+                for h in item.get('history', []):
+                    plain = self._decrypt_item(h)
+                    if plain is not None:
+                        out.append(plain)
+                return out
+        return []
+
+    def revert_password(self, password_id: int) -> tuple:
+        """回滚到上一版本。
+
+        Returns:
+            (成功状态, 消息, 回滚后的数据或None)
+        """
+        if not self.current_user:
+            return False, "用户未登录", None
+
+        users = self.load_users()
+        for item in users[self.current_user]['passwords']:
+            if item['id'] == password_id:
+                history = item.get('history', [])
+                if not history:
+                    return False, "没有可回滚的历史版本", None
+                last = history.pop()
+                plain = self._decrypt_item(last)
+                if plain is None:
+                    return False, "历史版本已损坏，无法回滚", None
+                item['history'] = history
+                item['data'] = CryptoManager.encrypt_data(
+                    json.dumps(plain, ensure_ascii=False), self.encryption_key)
+                item['updated_at'] = datetime.now().isoformat()
+                self.save_users(users)
+                return True, "已回滚到上一版本", plain
+        return False, "密码不存在", None
+
     def update_password(self, password_id: int, password_data: dict, force_update: bool = False) -> tuple:
         """更新密码
 
@@ -290,6 +342,18 @@ class DataManager:
 
         for i, item in enumerate(passwords):
             if item['id'] == password_id:
+                # 更新前保留旧版本（最多 HISTORY_LIMIT 版），供回滚
+                old_plain = self._decrypt_item(item)
+                if old_plain is not None:
+                    history = item.get('history', [])
+                    history.append({
+                        'data': CryptoManager.encrypt_data(
+                            json.dumps(old_plain, ensure_ascii=False),
+                            self.encryption_key),
+                        'saved_at': datetime.now().isoformat(),
+                    })
+                    item['history'] = history[-HISTORY_LIMIT:]
+
                 data_to_encrypt = json.dumps(password_data, ensure_ascii=False)
                 encrypted_data = CryptoManager.encrypt_data(data_to_encrypt, self.encryption_key)
 

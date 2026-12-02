@@ -301,3 +301,64 @@ class TestAtomicWrite:
         dm = DataManager(data_dir=str(data_dir))
         with pytest.raises(ValueError, match='损坏'):
             dm.login_user('alice', 'x')
+
+
+class TestPasswordHistory:
+    """密码历史版本：更新留旧（上限3版）+ 回滚"""
+
+    def _setup_with_one(self, dm):
+        dm.register_user('alice', 'pass123')
+        dm.login_user('alice', 'pass123')
+        dm.save_password({'website': 'site', 'username': 'u', 'password': 'v1',
+                          'notes': ''}, force_save=True)
+
+    def test_update_keeps_old_version(self, dm):
+        self._setup_with_one(dm)
+        dm.update_password(1, {'website': 'site', 'username': 'u',
+                               'password': 'v2', 'notes': ''}, force_update=True)
+        history = dm.get_password_history(1)
+        assert len(history) == 1 and history[0]['password'] == 'v1'
+
+    def test_revert_restores_previous(self, dm):
+        self._setup_with_one(dm)
+        dm.update_password(1, {'website': 'site', 'username': 'u',
+                               'password': 'v2', 'notes': ''}, force_update=True)
+        ok, msg, data = dm.revert_password(1)
+        assert ok and data['password'] == 'v1'
+        current = dm.get_user_passwords()[0]
+        assert current['password'] == 'v1'
+
+    def test_history_capped_at_limit(self, dm):
+        self._setup_with_one(dm)
+        for i in range(2, 8):
+            dm.update_password(1, {'website': 'site', 'username': 'u',
+                                   'password': f'v{i}', 'notes': ''}, force_update=True)
+        assert len(dm.get_password_history(1)) == 3  # 上限 3
+
+    def test_revert_without_history_fails(self, dm):
+        self._setup_with_one(dm)
+        ok, msg, _ = dm.revert_password(1)
+        assert not ok and '没有' in msg
+
+    def test_history_encrypted_at_rest(self, dm):
+        self._setup_with_one(dm)
+        dm.update_password(1, {'website': 'site', 'username': 'u',
+                               'password': 'v2-secret', 'notes': ''}, force_update=True)
+        raw = json.dumps(dm.load_users())
+        assert 'v1' not in raw and 'v2-secret' not in raw
+
+    def test_history_survives_migration(self, tmp_path):
+        """v1.0 迁移后 update 依然能建历史（老记录无 history 键）"""
+        users_file = tmp_path / '.secretbook' / 'users.json'
+        users_file.parent.mkdir()
+        old = {}
+        _make_v1_user(old, 'alice', 'p', [
+            {'website': 'site', 'username': 'u', 'password': 'old-v1'}])
+        users_file.write_text(json.dumps(old, ensure_ascii=False), encoding='utf-8')
+
+        dm = DataManager(data_dir=str(users_file.parent))
+        assert dm.login_user('alice', 'p')
+        dm.update_password(1, {'website': 'site', 'username': 'u',
+                               'password': 'new-v2', 'notes': ''}, force_update=True)
+        history = dm.get_password_history(1)
+        assert len(history) == 1 and history[0]['password'] == 'old-v1'
