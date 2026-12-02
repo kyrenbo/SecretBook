@@ -49,9 +49,9 @@ class TestScanHealth:
 
     def test_score_deduction_weights(self):
         base = [_entry('ok.com', 'u', 'Xk9$mP2vLq8#nR4t')]
-        one_weak = scan_password_health(base + [_entry('w.com', 'u', '123456')])
+        one_weak = scan_password_health([*base, _entry('w.com', 'u', '123456')])
         assert one_weak['health_score'] == 85  # 100 - 15
-        one_reused = scan_password_health(base[:1] + [
+        one_reused = scan_password_health([*base[:1],
             _entry('r1.com', 'u', 'ReusedPwd!7k'),
             _entry('r2.com', 'u', 'ReusedPwd!7k')])
         assert one_reused['health_score'] == 90  # 100 - 10
