@@ -58,7 +58,7 @@ class PasswordHandler(QObject):
 
     def edit_password(self, password):
         """编辑密码"""
-        dialog = PasswordDialog(password)
+        dialog = PasswordDialog(password, self.data_manager)
         if dialog.exec() == QDialog.Accepted:
             password_data = dialog.get_data()
 
