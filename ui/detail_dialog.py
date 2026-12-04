@@ -1,6 +1,6 @@
 """密码条目详情对话框（只读完整展示 + 逐字段复制）"""
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QDialog,
@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 
 from utils.icon_manager import IconManager
 from utils.styles import StyleManager
+from utils.totp import generate_totp, seconds_remaining
 
 # 展示字段（顺序即显示顺序）：key -> 中文标签
 _FIELDS = [
@@ -65,6 +66,11 @@ class EntryDetailDialog(QDialog):
             value = str(self.entry.get(key, '') or '')
             content_layout.addWidget(self._field_row(label, key, value))
 
+        # TOTP 实时验证码区（条目含 totp_secret 时显示）
+        totp_secret = str(self.entry.get('totp_secret', '') or '').strip()
+        if totp_secret:
+            content_layout.addWidget(self._totp_row(totp_secret))
+
         content_layout.addStretch()
         scroll.setWidget(content)
         layout.addWidget(scroll, stretch=1)
@@ -79,6 +85,54 @@ class EntryDetailDialog(QDialog):
         close_btn.clicked.connect(self.accept)
         btn_row.addWidget(close_btn)
         layout.addLayout(btn_row)
+
+    def _totp_row(self, secret: str) -> QFrame:
+        """TOTP 验证码行：实时刷新 + 倒计时进度 + 复制按钮"""
+        frame = QFrame()
+        frame.setStyleSheet(
+            'QFrame { background: #eaf4fb; border: 1px solid #aed6f1;'
+            ' border-radius: 6px; }')
+        row = QHBoxLayout(frame)
+        row.setContentsMargins(12, 8, 12, 8)
+        row.setSpacing(10)
+
+        label_widget = QLabel('验证码')
+        label_widget.setFixedWidth(70)
+        label_widget.setStyleSheet(
+            'color: #2874a6; font-size: 12px; border: none; background: transparent;')
+        row.addWidget(label_widget)
+
+        self._totp_value = QLabel('------')
+        self._totp_value.setFont(QFont('Consolas', 13, QFont.Bold))
+        self._totp_value.setStyleSheet(
+            'color: #21618c; letter-spacing: 2px; border: none; background: transparent;')
+        row.addWidget(self._totp_value, stretch=1)
+
+        self._totp_bar = QLabel('')
+        self._totp_bar.setFixedWidth(70)
+        row.addWidget(self._totp_bar)
+
+        copy_btn = QPushButton('复制')
+        copy_btn.setFixedWidth(48)
+        copy_btn.clicked.connect(lambda: self._copy('totp_code', self._totp_value.text()))
+        row.addWidget(copy_btn)
+
+        def refresh():
+            remaining = seconds_remaining()
+            code = generate_totp(secret)
+            self._totp_value.setText(f'{code[:3]} {code[3:]}')
+            width = int(remaining / 30 * 70)
+            color = '#2ecc71' if remaining > 10 else ('#f39c12' if remaining > 5 else '#e74c3c')
+            self._totp_bar.setText(
+                f'<div style="background:#d5e8f7; border-radius:2px; height:5px; width:70px;">'
+                f'<div style="background:{color}; border-radius:2px; height:5px; width:{width}px;">'
+                f'</div></div>')
+
+        refresh()
+        self._totp_timer = QTimer(self)
+        self._totp_timer.timeout.connect(refresh)
+        self._totp_timer.start(1000)
+        return frame
 
     def _field_row(self, label: str, key: str, value: str) -> QFrame:
         """单字段行：标签 + 值（密码默认打码）+ 复制按钮"""
