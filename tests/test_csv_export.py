@@ -8,7 +8,7 @@ class TestSanitizeCell:
     def test_formula_prefixes_get_quote(self):
         """= + - @ 开头的值必须加单引号前缀（OWASP CSV Injection）"""
         for prefix in ('=', '+', '-', '@'):
-            assert sanitize_cell(f'{prefix}cmd|/c calc') == f"'{prefix}cmd|/c calc'"
+            assert sanitize_cell(f'{prefix}cmd|/c calc') == f"'{prefix}cmd|/c calc"
 
     def test_safe_values_untouched(self):
         assert sanitize_cell('normal_value') == 'normal_value'
@@ -53,8 +53,11 @@ class TestBuildCsv:
         assert '\r\n' in csv_text
 
     def test_missing_fields_default_empty(self):
+        import csv as csv_mod
+        import io
         csv_text = build_csv([{'website': 'only-site'}])
-        assert ',,' in csv_text   # 缺失字段以空串填充
+        rows = list(csv_mod.reader(io.StringIO(csv_text)))
+        assert rows[1][1:] == [''] * 6   # 缺失字段以空串填充
 
 
 class TestExportGate:
