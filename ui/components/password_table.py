@@ -35,6 +35,9 @@ class PasswordTableWidget(QTableWidget):
         # 设置表格不可编辑
         self.setEditTriggers(QAbstractItemView.NoEditTriggers)
 
+        # 点击表头排序（网站/分类/用户名等文本列按字典序，序号按数值）
+        self.setSortingEnabled(True)
+
         # 设置行高
         self.verticalHeader().setDefaultSectionSize(42)
         self.verticalHeader().setVisible(False)
@@ -94,16 +97,25 @@ class PasswordTableWidget(QTableWidget):
         """)
 
     def update_data(self, passwords):
-        """更新表格数据"""
-        self.setRowCount(len(passwords))
+        """更新表格数据（灌数据期间禁用排序，完成后恢复既有排序状态）"""
+        sorting_on = self.isSortingEnabled()
+        sort_column = self.horizontalHeader().sortIndicatorSection()
+        sort_order = self.horizontalHeader().sortIndicatorOrder()
 
+        self.setSortingEnabled(False)
+        self.setRowCount(len(passwords))
         for row, password in enumerate(passwords):
             self.populate_row(row, password)
 
+        if sorting_on:
+            self.setSortingEnabled(True)
+            self.sortItems(sort_column, sort_order)
+
     def populate_row(self, row, password):
         """填充行数据"""
-        # 序号
-        sequence_item = QTableWidgetItem(str(row + 1))
+        # 序号（存数值供排序按数值比较）
+        sequence_item = QTableWidgetItem()
+        sequence_item.setData(Qt.EditRole, row + 1)
         sequence_item.setTextAlignment(Qt.AlignCenter)
         self.setItem(row, 0, sequence_item)
 
