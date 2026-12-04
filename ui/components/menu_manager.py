@@ -14,6 +14,7 @@ class MenuManager(QObject):
     auto_lock_changed = Signal(int)  # 分钟数，0=禁用
     health_report_requested = Signal()
     clipboard_clear_changed = Signal(int)  # 1=开启 0=关闭
+    tray_minimize_changed = Signal(int)    # 1=开启 0=关闭
 
     def __init__(self, main_window):
         super().__init__()
@@ -78,6 +79,23 @@ class MenuManager(QObject):
         clipboard_action.triggered.connect(
             lambda checked: self._on_clipboard_clear_changed(checked))
         settings_menu.addAction(clipboard_action)
+
+        settings_menu.addSeparator()
+
+        # 关闭窗口时最小化到系统托盘（默认关闭）
+        tray_action = QAction('关闭窗口时最小化到系统托盘', self.main_window)
+        tray_action.setCheckable(True)
+        tray_action.setChecked(bool(
+            QSettings('SecretBook', 'AppSettings')
+            .value('minimize_to_tray', False) in (True, 'true', '1')))
+        tray_action.triggered.connect(
+            lambda checked: self._on_tray_minimize_changed(checked))
+        settings_menu.addAction(tray_action)
+
+    def _on_tray_minimize_changed(self, checked: bool):
+        """保存托盘最小化开关并广播"""
+        QSettings('SecretBook', 'AppSettings').setValue('minimize_to_tray', bool(checked))
+        self.tray_minimize_changed.emit(int(checked))
 
     def _on_clipboard_clear_changed(self, checked: bool):
         """保存剪贴板清空开关并广播"""

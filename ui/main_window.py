@@ -158,6 +158,7 @@ class MainWindow(QMainWindow):
         self.menu_manager.health_report_requested.connect(self.show_health_report)
         self.password_table.clipboard_password_copied.connect(self.on_password_copied)
         self.menu_manager.clipboard_clear_changed.connect(self.on_clipboard_clear_setting)
+        self.menu_manager.tray_minimize_changed.connect(self.on_tray_minimize_setting)
 
         # 处理器信号
         self.password_handler.passwords_updated.connect(self.load_passwords)
@@ -231,6 +232,10 @@ class MainWindow(QMainWindow):
             return
         self._copied_secret = password
         self._clipboard_clear_timer.start()
+
+    def on_tray_minimize_setting(self, enabled: int):
+        """托盘最小化开关热更新"""
+        self.minimize_to_tray = bool(enabled)
 
     def on_clipboard_clear_setting(self, enabled: int):
         """设置开关切换：关闭时停止倒计时并清除待清空记录"""
