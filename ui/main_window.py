@@ -14,9 +14,11 @@ from utils.data_manager import DataManager
 from utils.icon_manager import IconManager
 from utils.session_guard import SessionGuard
 from utils.styles import StyleManager
+from utils.tray_policy import read_minimize_setting, should_minimize_to_tray
 
 from .components.menu_manager import MenuManager
 from .components.password_table import PasswordTableWidget
+from .components.system_tray import SystemTray
 from .components.toolbar import ToolbarWidget
 from .detail_dialog import EntryDetailDialog
 from .handlers.import_export_handler import ImportExportHandler
@@ -69,6 +71,11 @@ class MainWindow(QMainWindow):
 
         # 应用级事件过滤器：任何用户交互都视为活动
         QApplication.instance().installEventFilter(self)
+
+        # 系统托盘（开关从设置读取，默认关闭）
+        self.minimize_to_tray = read_minimize_setting(settings)
+        self._force_exit = False
+        self.tray = SystemTray(self, self.windowIcon())
 
     def setup_ui(self):
         """设置UI布局"""
@@ -254,7 +261,18 @@ class MainWindow(QMainWindow):
         self.password_handler.force_logout()
 
     def closeEvent(self, event):
-        """窗口关闭时停止守卫并移除事件过滤器"""
+        """窗口关闭：托盘开启且非强制退出时隐藏到托盘，否则真正退出"""
+        if (should_minimize_to_tray(not self._force_exit, self.minimize_to_tray)
+                and self.tray.isVisible()):
+            event.ignore()
+            self.hide()
+            self.tray.setToolTip(f'密码本 - {self.data_manager.current_user}')
+            self.tray.showMessage(
+                '密码本仍在运行',
+                '已最小化到系统托盘，双击托盘图标即可还原',
+                QSystemTrayIcon.MessageIcon.Information, 3000)
+            return
+
         self.session_guard.stop()
         QApplication.instance().removeEventFilter(self)
         super().closeEvent(event)
