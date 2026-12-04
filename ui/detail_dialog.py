@@ -128,7 +128,7 @@ class EntryDetailDialog(QDialog):
         if not value:
             return
         QApplication.clipboard().setText(value)
-        label_map = {k: l for k, l in _FIELDS}
+        label_map = dict(_FIELDS)
         self.status_hint.setText(f'已复制：{label_map.get(key, key)}')
 
     def apply_styles(self):
