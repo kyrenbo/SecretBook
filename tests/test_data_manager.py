@@ -317,16 +317,17 @@ class TestPasswordHistory:
         dm.update_password(1, {'website': 'site', 'username': 'u',
                                'password': 'v2', 'notes': ''}, force_update=True)
         history = dm.get_password_history(1)
-        assert len(history) == 1 and history[0]['password'] == 'v1'
+        assert len(history) == 1
+        assert history[0]['password'] == 'v1-old-sentinel-value-with-length'
 
     def test_revert_restores_previous(self, dm):
         self._setup_with_one(dm)
         dm.update_password(1, {'website': 'site', 'username': 'u',
                                'password': 'v2', 'notes': ''}, force_update=True)
         ok, _msg, data = dm.revert_password(1)
-        assert ok and data['password'] == 'v1'
+        assert ok and data['password'] == 'v1-old-sentinel-value-with-length'
         current = dm.get_user_passwords()[0]
-        assert current['password'] == 'v1'
+        assert current['password'] == 'v1-old-sentinel-value-with-length'
 
     def test_history_capped_at_limit(self, dm):
         self._setup_with_one(dm)
