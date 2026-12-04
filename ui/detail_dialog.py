@@ -134,7 +134,5 @@ class EntryDetailDialog(QDialog):
     def apply_styles(self):
         self.setStyleSheet(StyleManager.get_dialog_style())
         for child in self.findChildren(QPushButton):
-            if child.text() == '关闭':
-                child.setStyleSheet(StyleManager.get_secondary_button_style())
-            elif child.text() == '复制':
+            if child.text() == '关闭' or child.text() == '复制':
                 child.setStyleSheet(StyleManager.get_secondary_button_style())

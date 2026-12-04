@@ -18,9 +18,9 @@ from utils.styles import StyleManager
 from .components.menu_manager import MenuManager
 from .components.password_table import PasswordTableWidget
 from .components.toolbar import ToolbarWidget
+from .detail_dialog import EntryDetailDialog
 from .handlers.import_export_handler import ImportExportHandler
 from .handlers.password_handler import PasswordHandler
-from .detail_dialog import EntryDetailDialog
 from .health_dialog import HealthReportDialog
 
 
