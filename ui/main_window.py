@@ -22,6 +22,7 @@ from .components.menu_manager import MenuManager
 from .components.password_table import PasswordTableWidget
 from .components.system_tray import SystemTray
 from .components.toolbar import ToolbarWidget
+from .csv_warning_dialog import CsvWarningDialog
 from .detail_dialog import EntryDetailDialog
 from .handlers.import_export_handler import ImportExportHandler
 from .handlers.password_handler import PasswordHandler
