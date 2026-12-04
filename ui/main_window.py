@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QVBoxLayout,
     QWidget,
+    QSystemTrayIcon,
 )
 
 from utils.data_manager import DataManager
