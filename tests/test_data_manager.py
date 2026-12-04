@@ -309,7 +309,7 @@ class TestPasswordHistory:
     def _setup_with_one(self, dm):
         dm.register_user('alice', 'pass123')
         dm.login_user('alice', 'pass123')
-        dm.save_password({'website': 'site', 'username': 'u', 'password': 'v1',
+        dm.save_password({'website': 'site', 'username': 'u', 'password': 'v1-old-sentinel-value-with-length',
                           'notes': ''}, force_save=True)
 
     def test_update_keeps_old_version(self, dm):
@@ -343,9 +343,10 @@ class TestPasswordHistory:
     def test_history_encrypted_at_rest(self, dm):
         self._setup_with_one(dm)
         dm.update_password(1, {'website': 'site', 'username': 'u',
-                               'password': 'v2-secret', 'notes': ''}, force_update=True)
+                               'password': 'v2-new-sentinel-value-also-long', 'notes': ''}, force_update=True)
         raw = json.dumps(dm.load_users())
-        assert 'v1' not in raw and 'v2-secret' not in raw
+        assert 'v1-old-sentinel-value-with-length' not in raw
+        assert 'v2-new-sentinel-value-also-long' not in raw
 
     def test_history_survives_migration(self, tmp_path):
         """v1.0 迁移后 update 依然能建历史（老记录无 history 键）"""
