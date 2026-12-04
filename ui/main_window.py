@@ -18,6 +18,7 @@ from utils.styles import StyleManager
 from .components.menu_manager import MenuManager
 from .components.password_table import PasswordTableWidget
 from .components.toolbar import ToolbarWidget
+from .detail_dialog import EntryDetailDialog
 from .handlers.import_export_handler import ImportExportHandler
 from .handlers.password_handler import PasswordHandler
 from .health_dialog import HealthReportDialog
@@ -136,6 +137,7 @@ class MainWindow(QMainWindow):
         # 表格信号
         self.password_table.password_copied.connect(self.show_status_message)
         self.password_table.password_edit_requested.connect(self.password_handler.edit_password)
+        self.password_table.entry_detail_requested.connect(self.show_entry_detail)
         self.password_table.password_delete_requested.connect(self.password_handler.delete_password)
 
         # 菜单信号
@@ -208,6 +210,11 @@ class MainWindow(QMainWindow):
     def show_health_report(self):
         """展示密码健康报告"""
         dialog = HealthReportDialog(self.passwords, self)
+        dialog.exec()
+
+    def show_entry_detail(self, entry: dict):
+        """双击条目：展示只读详情"""
+        dialog = EntryDetailDialog(entry, self)
         dialog.exec()
 
     def on_password_copied(self, password: str):
