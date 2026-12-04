@@ -13,6 +13,7 @@ class MenuManager(QObject):
     about_requested = Signal()
     auto_lock_changed = Signal(int)  # 分钟数，0=禁用
     health_report_requested = Signal()
+    export_csv_requested = Signal()
     clipboard_clear_changed = Signal(int)  # 1=开启 0=关闭
     tray_minimize_changed = Signal(int)    # 1=开启 0=关闭
 
@@ -46,6 +47,12 @@ class MenuManager(QObject):
         health_action.setShortcut('Ctrl+H')
         health_action.triggered.connect(self.health_report_requested.emit)
         tools_menu.addAction(health_action)
+
+        tools_menu.addSeparator()
+
+        csv_action = QAction('📄 导出 CSV（明文，高危）', self.main_window)
+        csv_action.triggered.connect(self.export_csv_requested.emit)
+        tools_menu.addAction(csv_action)
 
     def create_settings_menu(self, menubar):
         """创建设置菜单"""

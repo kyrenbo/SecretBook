@@ -9,7 +9,6 @@
 
 import csv
 import io
-from datetime import datetime
 
 # CSV 公式注入的危险前缀（OWASP CSV Injection）
 _FORMULA_PREFIXES = ('=', '+', '-', '@')
