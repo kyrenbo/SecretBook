@@ -39,6 +39,7 @@ class PasswordTableWidget(QTableWidget):
         # 点击表头排序（网站/分类/用户名等文本列按字典序，序号按数值）
         self.setSortingEnabled(True)
         self.itemDoubleClicked.connect(self._on_double_clicked)
+        self.itemActivated.connect(self._on_double_clicked)
 
         # 设置行高
         self.verticalHeader().setDefaultSectionSize(42)
