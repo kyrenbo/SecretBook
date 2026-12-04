@@ -397,3 +397,35 @@ class TestTrayPolicy:
         assert read_minimize_setting(FakeSettings(1)) is True
         assert read_minimize_setting(FakeSettings('false')) is False
         assert read_minimize_setting(FakeSettings(False)) is False
+
+
+class TestTotpFieldStorage:
+    """TOTP 密钥字段的加密存储与迁移兼容"""
+
+    def test_totp_secret_encrypted_at_rest(self, dm):
+        """totp_secret 与密码一样必须密文落盘"""
+        dm.register_user('alice', 'pass123')
+        dm.login_user('alice', 'pass123')
+        dm.save_password({'website': 'site', 'username': 'u',
+                          'password': 'x', 'totp_secret': 'JBSWY3DPEHPK3PXP'},
+                         force_save=True)
+        raw = json.dumps(dm.load_users())
+        assert 'JBSWY3DPEHPK3PXP' not in raw
+
+    def test_totp_secret_roundtrip(self, dm):
+        dm.register_user('alice', 'pass123')
+        dm.login_user('alice', 'pass123')
+        dm.save_password({'website': 'site', 'username': 'u',
+                          'password': 'x', 'totp_secret': 'JBSWY3DPEHPK3PXP'},
+                         force_save=True)
+        row = dm.get_user_passwords()[0]
+        assert row['totp_secret'] == 'JBSWY3DPEHPK3PXP'
+
+    def test_entries_without_totp_field(self, dm):
+        """旧条目无 totp_secret 字段——get 返回后 .get 缺省为空不炸"""
+        dm.register_user('alice', 'pass123')
+        dm.login_user('alice', 'pass123')
+        dm.save_password({'website': 'old', 'username': 'u',
+                          'password': 'x'}, force_save=True)
+        row = dm.get_user_passwords()[0]
+        assert row.get('totp_secret', '') == ''
