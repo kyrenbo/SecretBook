@@ -364,3 +364,36 @@ class TestPasswordHistory:
                                'password': 'new-v2', 'notes': ''}, force_update=True)
         history = dm.get_password_history(1)
         assert len(history) == 1 and history[0]['password'] == 'old-v1'
+
+
+class TestTrayPolicy:
+    """托盘最小化判定（纯逻辑，无 Qt 依赖）"""
+
+    def test_disabled_setting_means_real_close(self):
+        from utils.tray_policy import should_minimize_to_tray
+        assert should_minimize_to_tray(True, False) is False
+
+    def test_enabled_setting_means_minimize(self):
+        from utils.tray_policy import should_minimize_to_tray
+        assert should_minimize_to_tray(True, True) is True
+
+    def test_not_close_requested_never_minimizes(self):
+        """非关闭请求（如程序性隐藏）不触发最小化分支"""
+        from utils.tray_policy import should_minimize_to_tray
+        assert should_minimize_to_tray(False, True) is False
+
+    def test_read_setting_variants(self):
+        from utils.tray_policy import read_minimize_setting
+
+        class FakeSettings:
+            def __init__(self, stored):
+                self._stored = stored
+
+            def value(self, key, default):
+                return self._stored
+
+        assert read_minimize_setting(FakeSettings(True)) is True
+        assert read_minimize_setting(FakeSettings('true')) is True
+        assert read_minimize_setting(FakeSettings(1)) is True
+        assert read_minimize_setting(FakeSettings('false')) is False
+        assert read_minimize_setting(FakeSettings(False)) is False
