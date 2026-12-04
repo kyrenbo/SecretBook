@@ -386,11 +386,11 @@ class TestTrayPolicy:
         from utils.tray_policy import read_minimize_setting
 
         class FakeSettings:
-            def __init__(self, value):
-                self.value = value
+            def __init__(self, stored):
+                self._stored = stored
 
             def value(self, key, default):
-                return self.value
+                return self._stored
 
         assert read_minimize_setting(FakeSettings(True)) is True
         assert read_minimize_setting(FakeSettings('true')) is True
