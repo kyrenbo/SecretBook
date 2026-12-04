@@ -311,6 +311,15 @@ class PasswordDialog(QDialog):
         self.strength_meter = StrengthMeter()
         form_layout.addRow('', self.strength_meter)
 
+        # TOTP 密钥（可选）
+        totp_label = QLabel('两步验证密钥:')
+        totp_label.setFont(QFont('Microsoft YaHei', 12))
+        totp_label.setStyleSheet("color: #34495e; font-weight: 500;")
+
+        self.totp_edit = QLineEdit()
+        self.totp_edit.setPlaceholderText('Base32 密钥（可选，如 JBSWY3DPEHPK3PXP）')
+        form_layout.addRow(totp_label, self.totp_edit)
+
         # 网址
         url_label = QLabel('网址:')
         url_label.setFont(QFont('Microsoft YaHei', 12))
@@ -319,6 +328,8 @@ class PasswordDialog(QDialog):
         self.url_edit = QLineEdit()
         self.url_edit.setPlaceholderText('网站地址（可选）')
         form_layout.addRow(url_label, self.url_edit)
+
+        form_layout.addRow(self.totp_edit)
 
         # 备注
         notes_label = QLabel('备注:')
@@ -455,6 +466,7 @@ class PasswordDialog(QDialog):
         self.show_pwd_btn.setStyleSheet(StyleManager.get_secondary_button_style())
         self.gen_pwd_btn.setStyleSheet(StyleManager.get_secondary_button_style())
         self.url_edit.setStyleSheet(StyleManager.get_input_style())
+        self.totp_edit.setStyleSheet(StyleManager.get_input_style())
         self.notes_edit.setStyleSheet(StyleManager.get_textarea_style())
         self.revert_btn.setStyleSheet(StyleManager.get_secondary_button_style())
         self.save_btn.setStyleSheet(StyleManager.get_button_style())
@@ -466,6 +478,7 @@ class PasswordDialog(QDialog):
         self.category_combo.setCurrentText(self.password_data.get('category', ''))
         self.username_edit.setText(self.password_data.get('username', ''))
         self.password_edit.setText(self.password_data.get('password', ''))
+        self.totp_edit.setText(self.password_data.get('totp_secret', ''))
         self.url_edit.setText(self.password_data.get('url', ''))
         self.notes_edit.setPlainText(self.password_data.get('notes', ''))
 
@@ -477,5 +490,6 @@ class PasswordDialog(QDialog):
             'username': self.username_edit.text().strip(),
             'password': self.password_edit.text(),
             'url': self.url_edit.text().strip(),
+            'totp_secret': self.totp_edit.text().strip(),
             'notes': self.notes_edit.toPlainText().strip()
         }
