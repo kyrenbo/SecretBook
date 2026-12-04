@@ -88,7 +88,7 @@ class CsvWarningDialog(QDialog):
 
         self.ack_check = QCheckBox('我了解导出的 CSV 文件包含全部密码明文，'
                                    '并自行承担保管责任')
-        ack_check.setStyleSheet('font-size: 13px;')
+        self.ack_check.setStyleSheet('font-size: 13px;')
         self.layout_root.addWidget(self.ack_check)
         self.ack_check.toggled.connect(
             lambda checked: self.continue_btn.setEnabled(checked))
