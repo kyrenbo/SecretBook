@@ -18,6 +18,7 @@ class PasswordTableWidget(QTableWidget):
     password_copied = Signal(str)
     clipboard_password_copied = Signal(str)  # 携带密码原文，供主窗口做自动清空
     password_edit_requested = Signal(dict)
+    entry_detail_requested = Signal(dict)  # 双击条目查看详情
     password_delete_requested = Signal(dict)
 
     def __init__(self, parent=None):
@@ -37,6 +38,7 @@ class PasswordTableWidget(QTableWidget):
 
         # 点击表头排序（网站/分类/用户名等文本列按字典序，序号按数值）
         self.setSortingEnabled(True)
+        self.itemDoubleClicked.connect(self._on_double_clicked)
 
         # 设置行高
         self.verticalHeader().setDefaultSectionSize(42)
@@ -247,7 +249,16 @@ class PasswordTableWidget(QTableWidget):
         delete_btn.clicked.connect(lambda: self.password_delete_requested.emit(password))
         layout.addWidget(delete_btn)
 
+        widget._entry_ref = password
         self.setCellWidget(row, 7, widget)
+
+    def _on_double_clicked(self, item):
+        """双击条目 → 发出详情请求（按当前排序后的行取回数据）"""
+        row = item.row()
+        widget = self.cellWidget(row, 7)
+        entry = getattr(widget, '_entry_ref', None) if widget else None
+        if entry:
+            self.entry_detail_requested.emit(entry)
 
     def copy_password(self, password):
         """复制密码到剪贴板"""
