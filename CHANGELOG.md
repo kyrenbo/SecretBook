@@ -1,5 +1,13 @@
 # 更新日志
 
+## [Unreleased]
+
+### 新增
+- 密码到期提醒：健康报告新增「⏳ 超龄密码」区块（updated_at/created_at 超 90 天标记"建议更换"，按使用天数降序）
+- 健康分扣分项新增超龄密码（每条 -5，clamp 0-100）
+- CSV 明文导出（工具菜单，高危功能）：OWASP 公式注入防护 + 三重确认强警告对话框
+
+
 本项目的所有显著变更将记录在此文件。
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
