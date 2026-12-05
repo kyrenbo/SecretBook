@@ -28,6 +28,7 @@ from .detail_dialog import EntryDetailDialog
 from .handlers.import_export_handler import ImportExportHandler
 from .handlers.password_handler import PasswordHandler
 from .health_dialog import HealthReportDialog
+from .security_log_dialog import SecurityLogDialog
 from .stats_dialog import StatsDialog
 
 
@@ -172,6 +173,7 @@ class MainWindow(QMainWindow):
         self.menu_manager.health_report_requested.connect(self.show_health_report)
         self.menu_manager.export_csv_requested.connect(self.export_csv_plaintext)
         self.menu_manager.stats_requested.connect(self.show_stats)
+        self.menu_manager.seclog_requested.connect(self.show_security_log)
         self.password_table.clipboard_password_copied.connect(self.on_password_copied)
         self.menu_manager.clipboard_clear_changed.connect(self.on_clipboard_clear_setting)
         self.menu_manager.tray_minimize_changed.connect(self.on_tray_minimize_setting)
@@ -247,6 +249,11 @@ class MainWindow(QMainWindow):
         """展示密码库统计卡片"""
         self.seclog.record('stats_viewed', '查看密码库统计')
         dialog = StatsDialog(self.passwords, self)
+        dialog.exec()
+
+    def show_security_log(self):
+        """展示安全日志时间线"""
+        dialog = SecurityLogDialog(self.seclog, self)
         dialog.exec()
 
     def export_csv_plaintext(self):
