@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 from utils.csv_export import export_to_csv_file
 from utils.data_manager import DataManager
 from utils.icon_manager import IconManager
+from utils.security_log import SecurityLog
 from utils.session_guard import SessionGuard
 from utils.styles import StyleManager, ThemeManager
 from utils.tray_policy import read_minimize_setting, should_minimize_to_tray
@@ -82,6 +83,9 @@ class MainWindow(QMainWindow):
         if saved_theme in ThemeManager.THEMES:
             theme = saved_theme
         ThemeManager.set_active(theme)
+
+        # 安全日志（仅内存时间线；登录/导出/回滚等敏感操作记录）
+        self.seclog = SecurityLog()
 
         # 系统托盘（开关从设置读取，默认关闭）
         self.minimize_to_tray = read_minimize_setting(settings)
@@ -241,8 +245,18 @@ class MainWindow(QMainWindow):
 
     def show_stats(self):
         """展示密码库统计卡片"""
+        self.seclog.record('stats_viewed', '查看密码库统计')
         dialog = StatsDialog(self.passwords, self)
         dialog.exec()
+
+    def export_csv_plaintext(self):
+        """导出明文 CSV：强警告三重确认 → 文件对话框 → 写盘"""
+        if not self.passwords:
+            QMessageBox.information(self, '提示', '没有密码数据可以导出')
+            return
+        warning = CsvWarningDialog(self.passwords, self)
+        if warning.exec() != CsvWarningDialog.Accepted:
+            return
 
     def export_csv_plaintext(self):
         """导出明文 CSV：强警告三重确认 → 文件对话框 → 写盘"""
@@ -261,6 +275,8 @@ class MainWindow(QMainWindow):
             return
         try:
             export_to_csv_file(self.passwords, file_path, confirm_plaintext=True)
+            self.seclog.record('csv_plaintext_export', f'导出明文 CSV：{file_path}',
+                               count=len(self.passwords))
         except OSError as e:
             QMessageBox.critical(self, '导出失败', f'写文件失败：{e}')
             return
@@ -316,6 +332,7 @@ class MainWindow(QMainWindow):
 
     def force_lock(self):
         """空闲超时触发：提示后强制回登录界面"""
+        self.seclog.record('auto_lock', '空闲超时自动锁定')
         self.session_guard.stop()
         self.statusBar().showMessage('长时间无操作，已自动锁定', 3000)
         self.password_handler.force_logout()
