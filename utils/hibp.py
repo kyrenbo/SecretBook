@@ -12,7 +12,6 @@ API：https://api.pwnedpasswords.com/range/{prefix}
 
 import hashlib
 import urllib.request
-from typing import Optional
 
 API_BASE = 'https://api.pwnedpasswords.com/range/'
 USER_AGENT = 'SecretBook-TOTP-Check'
