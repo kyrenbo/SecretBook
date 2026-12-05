@@ -68,3 +68,49 @@ class TestScanHealth:
         snapshot = copy.deepcopy(pwds)
         scan_password_health(pwds)
         assert pwds == snapshot
+
+
+class TestPasswordAge:
+    """密码年龄分析（超 90 天建议更换）"""
+
+    def _entry_with_age(self, days: int, website='old.com') -> dict:
+        from datetime import datetime, timedelta
+        stamp = (datetime.now() - timedelta(days=days)).isoformat()
+        return {'website': website, 'username': 'u', 'password': 'St Ron9$Gp3',
+                'updated_at': stamp}
+
+    def test_stale_detected_and_sorted(self):
+        pwds = [self._entry_with_age(400, 'a.com'),
+                self._entry_with_age(200, 'b.com'),
+                self._entry_with_age(10, 'fresh.com')]
+        result = scan_password_health(pwds)
+        assert len(result['stale']) == 2
+        assert result['stale'][0][0]['website'] == 'a.com'   # 400 天排前
+        assert result['stale'][0][1] == 400
+
+    def test_fresh_not_flagged(self):
+        from datetime import datetime, timedelta
+        stamp = (datetime.now() - timedelta(days=30)).isoformat()
+        result = scan_password_health([{'website': 'x', 'username': 'u',
+                                        'password': 'Str0ng!Pass', 'updated_at': stamp}])
+        assert result['stale'] == []
+
+    def test_stale_penalizes_score(self):
+        from datetime import datetime, timedelta
+        strong = {'website': 'ok.com', 'username': 'u', 'password': 'Str0ng!Pass',
+                  'updated_at': datetime.now().isoformat()}
+        stale = {'website': 'old.com', 'username': 'u', 'password': 'O1d!Secret#V9',
+                 'updated_at': (datetime.now() - timedelta(days=365)).isoformat()}
+        base = scan_password_health([strong])
+        with_stale = scan_password_health([strong, stale])
+        assert with_stale['health_score'] == base['health_score'] - 5
+
+    def test_no_timestamp_not_flagged(self):
+        result = scan_password_health([{'website': 'x', 'username': 'u',
+                                        'password': 'whatever!'}])
+        assert result['stale'] == []
+        # 无时间戳不扣分（无法判断年龄不冤枉）
+
+    def test_score_clamp_with_stale(self):
+        pwds = [self._entry_with_age(400, f's{i}.com') for i in range(30)]
+        assert scan_password_health(pwds)['health_score'] == 0

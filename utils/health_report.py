@@ -8,11 +8,44 @@
 健康分 = 100 - 弱密码×15 - 复用组×10，clamp 到 0-100。
 """
 
+from datetime import datetime
+
 from utils.password_tools import evaluate_strength
 
 # 权重（每出现一个扣多少分）
 WEAK_PENALTY = 15
 REUSED_GROUP_PENALTY = 10
+STALE_PENALTY = 5
+
+
+# 密码年龄阈值：超过 90 天建议更换
+PASSWORD_AGE_LIMIT_DAYS = 90
+
+
+def _entry_age_days(entry: dict, now: datetime | None = None) -> int | None:
+    """条目密码的已用天数（基于 updated_at 或 created_at）；无时间戳返回 None"""
+    now = now or datetime.now()
+    stamp = entry.get('updated_at') or entry.get('created_at')
+    if not stamp:
+        return None
+    try:
+        then = datetime.fromisoformat(str(stamp))
+    except ValueError:
+        return None
+    return max(0, (now - then).days)
+
+
+def get_password_age_report(passwords: list, now: datetime | None = None,
+                            limit_days: int = PASSWORD_AGE_LIMIT_DAYS) -> list:
+    """返回超龄密码清单：[(条目, 已用天数)...] 按天数降序"""
+    now = now or datetime.now()
+    out = []
+    for entry in passwords:
+        age = _entry_age_days(entry, now=now)
+        if age is not None and age > limit_days:
+            out.append((entry, age))
+    out.sort(key=lambda pair: -pair[1])
+    return out
 
 
 def scan_password_health(passwords: list) -> dict:
@@ -59,12 +92,15 @@ def scan_password_health(passwords: list) -> dict:
     reused.sort(key=lambda g: (not g['cross_site'], -len(g['entries'])))
 
     reused_groups = len(reused)
-    score = max(0, min(100, 100 - len(weak) * WEAK_PENALTY - reused_groups * REUSED_GROUP_PENALTY))
+    stale = get_password_age_report(passwords)
+    score = max(0, min(100, 100 - len(weak) * WEAK_PENALTY - reused_groups * REUSED_GROUP_PENALTY
+                       - len(stale) * STALE_PENALTY))
 
     return {
         'total': total,
         'health_score': score,
         'weak': weak,
         'reused': reused,
-        'issues_count': len(weak) + reused_groups,
+        'stale': stale,
+        'issues_count': len(weak) + reused_groups + len(stale),
     }
