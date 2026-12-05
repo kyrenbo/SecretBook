@@ -9,6 +9,7 @@
 """
 
 from datetime import datetime
+from typing import Optional
 
 from utils.password_tools import evaluate_strength
 
@@ -22,7 +23,7 @@ STALE_PENALTY = 5
 PASSWORD_AGE_LIMIT_DAYS = 90
 
 
-def _entry_age_days(entry: dict, now: datetime | None = None) -> int | None:
+def _entry_age_days(entry: dict, now: Optional[datetime] = None) -> Optional[int]:
     """条目密码的已用天数（基于 updated_at 或 created_at）；无时间戳返回 None"""
     now = now or datetime.now()
     stamp = entry.get('updated_at') or entry.get('created_at')
@@ -35,7 +36,7 @@ def _entry_age_days(entry: dict, now: datetime | None = None) -> int | None:
     return max(0, (now - then).days)
 
 
-def get_password_age_report(passwords: list, now: datetime | None = None,
+def get_password_age_report(passwords: list, now: Optional[datetime] = None,
                             limit_days: int = PASSWORD_AGE_LIMIT_DAYS) -> list:
     """返回超龄密码清单：[(条目, 已用天数)...] 按天数降序"""
     now = now or datetime.now()
