@@ -1,5 +1,5 @@
 """HIBP k-匿名泄露查询测试——fetcher 全部 mock 注入，零联网"""
-from utils.hibp import check_password, sha1_hex
+from utils.hibp import check_password, fetch_range, sha1_hex
 
 
 class TestSha1Hex:
