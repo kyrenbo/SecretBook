@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from utils.csv_export import export_to_csv_file
 from utils.data_manager import DataManager
 from utils.icon_manager import IconManager
 from utils.session_guard import SessionGuard
@@ -21,6 +22,7 @@ from .components.menu_manager import MenuManager
 from .components.password_table import PasswordTableWidget
 from .components.system_tray import SystemTray
 from .components.toolbar import ToolbarWidget
+from .csv_warning_dialog import CsvWarningDialog
 from .detail_dialog import EntryDetailDialog
 from .handlers.import_export_handler import ImportExportHandler
 from .handlers.password_handler import PasswordHandler
@@ -156,6 +158,7 @@ class MainWindow(QMainWindow):
         self.menu_manager.about_requested.connect(self.show_about)
         self.menu_manager.auto_lock_changed.connect(self.session_guard.set_timeout)
         self.menu_manager.health_report_requested.connect(self.show_health_report)
+        self.menu_manager.export_csv_requested.connect(self.export_csv_plaintext)
         self.password_table.clipboard_password_copied.connect(self.on_password_copied)
         self.menu_manager.clipboard_clear_changed.connect(self.on_clipboard_clear_setting)
         self.menu_manager.tray_minimize_changed.connect(self.on_tray_minimize_setting)
@@ -225,6 +228,32 @@ class MainWindow(QMainWindow):
         """双击条目：展示只读详情"""
         dialog = EntryDetailDialog(entry, self)
         dialog.exec()
+
+    def export_csv_plaintext(self):
+        """导出明文 CSV：强警告三重确认 → 文件对话框 → 写盘"""
+        if not self.passwords:
+            QMessageBox.information(self, '提示', '没有密码数据可以导出')
+            return
+        warning = CsvWarningDialog(self.passwords, self)
+        if warning.exec() != CsvWarningDialog.Accepted:
+            return
+
+        from PySide6.QtWidgets import QFileDialog
+        file_path, _ = QFileDialog.getSaveFileName(
+            self, '导出明文 CSV', '密码导出_明文.csv',
+            'CSV 文件 (*.csv);;所有文件 (*)')
+        if not file_path:
+            return
+        try:
+            export_to_csv_file(self.passwords, file_path, confirm_plaintext=True)
+        except OSError as e:
+            QMessageBox.critical(self, '导出失败', f'写文件失败：{e}')
+            return
+        QMessageBox.warning(
+            self, '导出完成',
+            f'已导出 {len(self.passwords)} 条到：\n{file_path}\n\n'
+            '该文件为完全明文，任何能读取它的程序都能拿到你的全部密码。\n'
+            '用完后请立即安全删除。')
 
     def on_password_copied(self, password: str):
         """密码被复制：开启/重置 30 秒自动清空倒计时"""
