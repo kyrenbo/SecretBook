@@ -15,6 +15,7 @@ class MenuManager(QObject):
     health_report_requested = Signal()
     clipboard_clear_changed = Signal(int)  # 1=开启 0=关闭
     tray_minimize_changed = Signal(int)    # 1=开启 0=关闭
+    theme_changed = Signal(str)            # 'light' / 'dark'
 
     def __init__(self, main_window):
         super().__init__()
@@ -82,6 +83,20 @@ class MenuManager(QObject):
 
         settings_menu.addSeparator()
 
+        # 主题切换
+        theme_menu = settings_menu.addMenu('主题')
+        current_theme = str(QSettings('SecretBook', 'AppSettings')
+                            .value('theme', 'light'))
+        for theme_id, label in (('light', '☀ 浅色'), ('dark', '🌙 深色')):
+            action = QAction(label, self.main_window)
+            action.setCheckable(True)
+            action.setChecked(theme_id == current_theme)
+            action.triggered.connect(
+                lambda checked, t=theme_id: self._on_theme_changed(t))
+            theme_menu.addAction(action)
+
+        settings_menu.addSeparator()
+
         # 关闭窗口时最小化到系统托盘（默认关闭）
         tray_action = QAction('关闭窗口时最小化到系统托盘', self.main_window)
         tray_action.setCheckable(True)
@@ -91,6 +106,10 @@ class MenuManager(QObject):
         tray_action.triggered.connect(
             lambda checked: self._on_tray_minimize_changed(checked))
         settings_menu.addAction(tray_action)
+
+    def _on_theme_changed(self, theme: str):
+        """主题切换广播（持久化由 main_window 完成）"""
+        self.theme_changed.emit(theme)
 
     def _on_tray_minimize_changed(self, checked: bool):
         """保存托盘最小化开关并广播"""
