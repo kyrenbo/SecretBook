@@ -80,7 +80,6 @@ class TestPasswordAge:
                 'updated_at': stamp}
 
     def test_stale_detected_and_sorted(self):
-        from datetime import datetime, timedelta
         pwds = [self._entry_with_age(400, 'a.com'),
                 self._entry_with_age(200, 'b.com'),
                 self._entry_with_age(10, 'fresh.com')]

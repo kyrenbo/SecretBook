@@ -81,12 +81,25 @@ class HealthReportDialog(QDialog):
         content_layout.setSpacing(10)
         content_layout.setContentsMargins(0, 0, 0, 0)
 
-        if not self.result['weak'] and not self.result['reused']:
+        if not self.result['weak'] and not self.result['reused'] and not self.result['stale']:
             empty = QLabel('🎉 太棒了！没有发现弱密码或复用问题。')
             empty.setAlignment(Qt.AlignCenter)
             empty.setStyleSheet('color: #27ae60; font-size: 14px; padding: 30px;')
             content_layout.addWidget(empty)
         else:
+            if self.result['stale']:
+                content_layout.addWidget(self._section_header('⏳ 超龄密码（超过 90 天，建议更换）'))
+                for entry, age in self.result['stale']:
+                    row = QLabel(
+                        f'<b>{entry.get("website", "")}</b> · {entry.get("username", "")}'
+                        f'<div style="color:#7f8c8d; font-size:11px;">'
+                        f'已使用 {age} 天——长期不换的密码泄露风险随时间累积</div>')
+                    row.setWordWrap(True)
+                    row.setStyleSheet(
+                        'background:#f4f6f7; border:1px solid #bdc3c7;'
+                        'border-radius:6px; padding:8px;')
+                    content_layout.addWidget(row)
+
             if self.result['weak']:
                 content_layout.addWidget(self._section_header('⚠️ 弱密码（建议更换）'))
                 for entry, strength in self.result['weak']:
