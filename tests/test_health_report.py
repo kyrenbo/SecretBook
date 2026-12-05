@@ -100,7 +100,7 @@ class TestPasswordAge:
         from datetime import datetime, timedelta
         strong = {'website': 'ok.com', 'username': 'u', 'password': 'Str0ng!Pass',
                   'updated_at': datetime.now().isoformat()}
-        stale = {'website': 'old.com', 'username': 'u', 'password': 'Str0ng!Pass',
+        stale = {'website': 'old.com', 'username': 'u', 'password': 'O1d!Secret#V9',
                  'updated_at': (datetime.now() - timedelta(days=365)).isoformat()}
         base = scan_password_health([strong])
         with_stale = scan_password_health([strong, stale])
