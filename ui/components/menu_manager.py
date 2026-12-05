@@ -15,6 +15,7 @@ class MenuManager(QObject):
     health_report_requested = Signal()
     export_csv_requested = Signal()
     stats_requested = Signal()
+    seclog_requested = Signal()
     clipboard_clear_changed = Signal(int)  # 1=开启 0=关闭
     tray_minimize_changed = Signal(int)    # 1=开启 0=关闭
     theme_changed = Signal(str)            # 'light' / 'dark'
@@ -60,6 +61,10 @@ class MenuManager(QObject):
         stats_action.setShortcut('Ctrl+G')
         stats_action.triggered.connect(self.stats_requested.emit)
         tools_menu.addAction(stats_action)
+
+        seclog_action = QAction('🛡️ 安全日志', self.main_window)
+        seclog_action.triggered.connect(self.seclog_requested.emit)
+        tools_menu.addAction(seclog_action)
 
     def create_settings_menu(self, menubar):
         """创建设置菜单"""

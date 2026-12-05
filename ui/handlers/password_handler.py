@@ -1,6 +1,8 @@
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QDialog, QMessageBox
 
+from utils.security_log import SecurityLog
+
 from ..login_dialog import LoginDialog
 from ..password_dialog import PasswordDialog
 
@@ -16,6 +18,7 @@ class PasswordHandler(QObject):
         super().__init__()
         self.data_manager = data_manager
         self.parent_window = parent_window
+        self.seclog = SecurityLog()
 
     def add_password(self):
         """添加密码"""
@@ -123,10 +126,12 @@ class PasswordHandler(QObject):
         )
 
         if reply == QMessageBox.Yes:
+            self.seclog.record('logout', f'用户注销：{self.data_manager.current_user}')
             self._switch_to_login()
 
     def force_logout(self):
         """强制注销（空闲自动锁定用）：不弹确认，直接回登录界面"""
+        self.seclog.record('auto_lock', '空闲超时自动锁定')
         self._switch_to_login()
 
     def _switch_to_login(self):

@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 
 from utils.data_manager import DataManager
 from utils.icon_manager import IconManager
+from utils.security_log import SecurityLog
 from utils.styles import StyleManager
 
 # 勾选框对勾图标（SVG data URI，过长拆行拼接）
@@ -32,6 +33,7 @@ class LoginDialog(QDialog):
     def __init__(self, data_manager: DataManager):
         super().__init__()
         self.data_manager = data_manager
+        self.seclog = SecurityLog()
         self.settings = QSettings('SecretBook', 'LoginSettings')
         self.setup_ui()
         self.apply_styles()
@@ -187,9 +189,11 @@ class LoginDialog(QDialog):
             return
 
         if self.data_manager.login_user(username, password):
+            self.seclog.record('login_success', '登录成功')
             self.save_settings()  # 登录成功后保存设置
             self.accept()
         else:
+            self.seclog.record('login_failure', '登录失败（凭据错误）')
             self.show_message(QMessageBox.Warning, '登录失败', '用户名或密码错误')
             self.password_edit.clear()
 
