@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "secretbook"
-version = "1.4.0"
+version = "1.5.0"
 description = "一个简单、安全、易用的本地密码管理工具（Python + PySide6）/ A simple, secure local password manager"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -59,7 +59,10 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S101", "S105"]
+"tests/*" = ["S101", "S105", "S324"]
+# HIBP k-匿名协议要求 SHA-1（与站点泄露库哈希格式一致，非安全缺陷）；
+# URL 为模块常量拼接（无用户输入 scheme）
+"utils/hibp.py" = ["S324", "S310"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

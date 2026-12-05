@@ -1,0 +1,93 @@
+"""HIBP k-匿名泄露查询测试——fetcher 全部 mock 注入，零联网"""
+from utils.hibp import check_password, fetch_range, sha1_hex
+
+
+class TestSha1Hex:
+    def test_known_vector(self):
+        import hashlib
+        assert sha1_hex('password') == hashlib.sha1(b'password').hexdigest().upper()
+
+    def test_uppercase_40chars(self):
+        h = sha1_hex('abc123')
+        assert len(h) == 40 and h == h.upper()
+
+
+class TestCheckPassword:
+    def _fake_fetcher(self, hits: dict):
+        """构造 mock fetcher：prefix → {suffix: count}"""
+        def fake(prefix):
+            return hits.get(prefix, {})
+        return fake
+
+    def test_pwned_password_detected(self):
+        """经典泄露密码 'password'：SHA1 前缀 5BAA6，后缀 0F40F 早已泄露百万次"""
+        fetcher = self._fake_fetcher({'5BAA6': {'1E4C9B93F3F0682250B6CF8331B7EE68FD8': 3730471}})
+        result = check_password('password', fetcher=fetcher)
+        assert result['pwned'] is True
+        assert result['count'] == 3730471
+
+    def test_safe_password_not_pwned(self):
+        fetcher = self._fake_fetcher({'5BAA6': {}})
+        result = check_password('password', fetcher=fetcher)
+        assert result['pwned'] is False and result['count'] == 0
+
+    def test_prefix_is_first_5_chars(self):
+        """只发送前 5 字符（k-匿名核心保证）"""
+        captured = {}
+
+        def spy(prefix):
+            captured['prefix'] = prefix
+            return {}
+
+        check_password('Str0ng!Pass', fetcher=spy)
+        assert captured['prefix'] == sha1_hex('Str0ng!Pass')[:5]
+        assert len(captured['prefix']) == 5
+
+    def test_full_hash_never_sent(self):
+        """完整哈希永不出现在查询中（k-匿名隐私承诺）"""
+        captured = {}
+
+        def spy(prefix):
+            captured['prefix'] = prefix
+            return {}
+
+        full = sha1_hex('Str0ng!Pass')
+        check_password('Str0ng!Pass', fetcher=spy)
+        assert captured['prefix'] != full
+        assert full not in captured['prefix']
+
+    def test_fetch_range_normalizes_case(self):
+        """API 返回小写后缀时，fetch_range 统一转大写（check 用大写比对）"""
+        import utils.hibp as h
+
+        class FakeResponse:
+            def read(self):
+                body = h.sha1_hex('x')[5:].lower() + ':7\n'
+                return body.encode('utf-8')
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def fake_urlopen(req, timeout):
+            return FakeResponse()
+
+        orig_urlopen = h.urllib.request.urlopen
+        h.urllib.request.urlopen = fake_urlopen
+        try:
+            ranges = fetch_range('ABCDE')
+        finally:
+            h.urllib.request.urlopen = orig_urlopen
+        suffix = sha1_hex('x')[5:].upper()
+        assert ranges == {suffix: 7}
+
+    def test_network_error_propagates_as_exception(self):
+        """网络失败由调用方决定如何呈现（UI 层捕获提示），核心不吞异常"""
+        def broken(prefix):
+            raise OSError('网络不可得')
+
+        import pytest
+        with pytest.raises(OSError):
+            check_password('password', fetcher=broken)
