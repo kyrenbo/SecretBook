@@ -56,13 +56,32 @@ class TestCheckPassword:
         assert captured['prefix'] != full
         assert full not in captured['prefix']
 
-    def test_case_insensitive_suffix_match(self):
-        """API 返回后缀大小写不敏感比对（统一大写后匹配）"""
-        full = sha1_hex('Str0ng!Pass')
-        prefix, suffix = full[:5], full[5:].lower()   # 模拟 API 小写返回
-        fetcher = self._fake_fetcher({prefix: {suffix: 3}})
-        result = check_password('Str0ng!Pass', fetcher=fetcher)
-        assert result['pwned'] is True and result['count'] == 3
+    def test_fetch_range_normalizes_case(self):
+        """API 返回小写后缀时，fetch_range 统一转大写（check 用大写比对）"""
+        import utils.hibp as h
+
+        class FakeResponse:
+            def read(self):
+                body = h.sha1_hex('x')[5:].lower() + ':7\n'
+                return body.encode('utf-8')
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def fake_urlopen(req, timeout):
+            return FakeResponse()
+
+        orig_urlopen = h.urllib.request.urlopen
+        h.urllib.request.urlopen = fake_urlopen
+        try:
+            ranges = fetch_range('ABCDE')
+        finally:
+            h.urllib.request.urlopen = orig_urlopen
+        suffix = sha1_hex('x')[5:].upper()
+        assert ranges == {suffix: 7}
 
     def test_network_error_propagates_as_exception(self):
         """网络失败由调用方决定如何呈现（UI 层捕获提示），核心不吞异常"""
