@@ -14,6 +14,7 @@ class MenuManager(QObject):
     auto_lock_changed = Signal(int)  # 分钟数，0=禁用
     health_report_requested = Signal()
     export_csv_requested = Signal()
+    stats_requested = Signal()
     clipboard_clear_changed = Signal(int)  # 1=开启 0=关闭
     tray_minimize_changed = Signal(int)    # 1=开启 0=关闭
     theme_changed = Signal(str)            # 'light' / 'dark'
@@ -54,6 +55,11 @@ class MenuManager(QObject):
         csv_action = QAction('📄 导出 CSV（明文，高危）', self.main_window)
         csv_action.triggered.connect(self.export_csv_requested.emit)
         tools_menu.addAction(csv_action)
+
+        stats_action = QAction('📊 密码库统计', self.main_window)
+        stats_action.setShortcut('Ctrl+G')
+        stats_action.triggered.connect(self.stats_requested.emit)
+        tools_menu.addAction(stats_action)
 
     def create_settings_menu(self, menubar):
         """创建设置菜单"""

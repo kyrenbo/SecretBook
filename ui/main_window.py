@@ -27,6 +27,7 @@ from .detail_dialog import EntryDetailDialog
 from .handlers.import_export_handler import ImportExportHandler
 from .handlers.password_handler import PasswordHandler
 from .health_dialog import HealthReportDialog
+from .stats_dialog import StatsDialog
 
 
 class MainWindow(QMainWindow):
@@ -166,6 +167,7 @@ class MainWindow(QMainWindow):
         self.menu_manager.auto_lock_changed.connect(self.session_guard.set_timeout)
         self.menu_manager.health_report_requested.connect(self.show_health_report)
         self.menu_manager.export_csv_requested.connect(self.export_csv_plaintext)
+        self.menu_manager.stats_requested.connect(self.show_stats)
         self.password_table.clipboard_password_copied.connect(self.on_password_copied)
         self.menu_manager.clipboard_clear_changed.connect(self.on_clipboard_clear_setting)
         self.menu_manager.tray_minimize_changed.connect(self.on_tray_minimize_setting)
@@ -235,6 +237,11 @@ class MainWindow(QMainWindow):
     def show_entry_detail(self, entry: dict):
         """双击条目：展示只读详情"""
         dialog = EntryDetailDialog(entry, self)
+        dialog.exec()
+
+    def show_stats(self):
+        """展示密码库统计卡片"""
+        dialog = StatsDialog(self.passwords, self)
         dialog.exec()
 
     def export_csv_plaintext(self):
