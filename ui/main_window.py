@@ -15,7 +15,7 @@ from utils.csv_export import export_to_csv_file
 from utils.data_manager import DataManager
 from utils.icon_manager import IconManager
 from utils.session_guard import SessionGuard
-from utils.styles import StyleManager
+from utils.styles import StyleManager, ThemeManager
 from utils.tray_policy import read_minimize_setting, should_minimize_to_tray
 
 from .components.menu_manager import MenuManager
@@ -74,6 +74,13 @@ class MainWindow(QMainWindow):
 
         # 应用级事件过滤器：任何用户交互都视为活动
         QApplication.instance().installEventFilter(self)
+
+        # 主题（QSettings 持久化，启动时应用）
+        theme = ThemeManager.current()
+        saved_theme = str(settings.value(ThemeManager.SETTINGS_KEY, 'light'))
+        if saved_theme in ThemeManager.THEMES:
+            theme = saved_theme
+        ThemeManager.set_active(theme)
 
         # 系统托盘（开关从设置读取，默认关闭）
         self.minimize_to_tray = read_minimize_setting(settings)
@@ -162,6 +169,7 @@ class MainWindow(QMainWindow):
         self.password_table.clipboard_password_copied.connect(self.on_password_copied)
         self.menu_manager.clipboard_clear_changed.connect(self.on_clipboard_clear_setting)
         self.menu_manager.tray_minimize_changed.connect(self.on_tray_minimize_setting)
+        self.menu_manager.theme_changed.connect(self.on_theme_changed)
 
         # 处理器信号
         self.password_handler.passwords_updated.connect(self.load_passwords)
@@ -261,6 +269,16 @@ class MainWindow(QMainWindow):
             return
         self._copied_secret = password
         self._clipboard_clear_timer.start()
+
+    def on_theme_changed(self, theme: str):
+        """主题切换：保存并提示重启生效（全量重渲染成本高，重启是可靠路径）"""
+        ThemeManager.set_active(theme)
+        QSettings('SecretBook', 'AppSettings').setValue(
+            ThemeManager.SETTINGS_KEY, theme)
+        QMessageBox.information(
+            self, '主题已切换',
+            '主题已切换为「' + ('深色' if theme == 'dark' else '浅色') + '」。\n'
+            '重启应用后完全生效。')
 
     def on_tray_minimize_setting(self, enabled: int):
         """托盘最小化开关热更新"""
