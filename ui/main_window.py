@@ -305,15 +305,6 @@ class MainWindow(QMainWindow):
         if warning.exec() != CsvWarningDialog.Accepted:
             return
 
-    def export_csv_plaintext(self):
-        """导出明文 CSV：强警告三重确认 → 文件对话框 → 写盘"""
-        if not self.passwords:
-            QMessageBox.information(self, '提示', '没有密码数据可以导出')
-            return
-        warning = CsvWarningDialog(self.passwords, self)
-        if warning.exec() != CsvWarningDialog.Accepted:
-            return
-
         from PySide6.QtWidgets import QFileDialog
         file_path, _ = QFileDialog.getSaveFileName(
             self, '导出明文 CSV', '密码导出_明文.csv',
