@@ -65,7 +65,7 @@ class TestThreadSafety:
         log = SecurityLog()
 
         def writer():
-            for i in range(100):
+            for _ in range(100):
                 log.record('x')
 
         t = threading.Thread(target=writer, daemon=True)
