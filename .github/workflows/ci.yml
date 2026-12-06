@@ -29,7 +29,8 @@ jobs:
 
       # 单元测试不依赖 Qt，仅安装核心依赖，保持 CI 轻快
       - name: Install dependencies
-        run: python -m pip install cryptography pytest ruff
+        # ruff 锁版本：版本漂移两次咬人——本地与 CI 必须同版
+        run: python -m pip install cryptography pytest "ruff==0.17.6"
 
       - name: Lint (ruff)
         run: ruff check .
