@@ -1,7 +1,7 @@
 import os
 
 from PySide6.QtCore import QEvent, QObject, QSettings, QTimer
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import (
     QApplication,
     QGraphicsOpacityEffect,
@@ -331,10 +331,6 @@ class MainWindow(QMainWindow):
                 'clipboard_hashes', self.clip_guard.export_hashes())
             self._copied_secret_hash = h
             self._clipboard_clear_timer.start()
-
-    def on_tray_minimize_setting(self, enabled: int):
-        """托盘最小化开关热更新"""
-        self.minimize_to_tray = bool(enabled)
 
     def export_csv_plaintext(self):
         """导出明文 CSV：强警告三重确认 → 文件对话框 → 写盘"""
