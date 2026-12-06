@@ -28,6 +28,7 @@ A simple, secure, and easy-to-use local password manager built with Python + PyS
 ## ✨ 功能特性
 
 - 🔐 **两步验证码（TOTP）** - 为条目绑定 Base32 密钥，详情页实时生成 6 位验证码带倒计时
+- 👁️ **防肩窥模式** - Ctrl+Shift+H 一键模糊全窗口 3 秒
 - 🔒 **本地加密存储** - 所有密码数据经认证加密后仅保存在本地，不联网、不上传
 - 👤 **多用户支持** - 多个用户账户，数据完全隔离
 - 🔍 **智能搜索** - 按网站、用户名、备注等字段快速过滤
