@@ -4,6 +4,7 @@ from PySide6.QtCore import QEvent, QObject, QSettings, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
+    QGraphicsOpacityEffect,
     QMainWindow,
     QMessageBox,
     QSystemTrayIcon,
@@ -14,6 +15,7 @@ from PySide6.QtWidgets import (
 from utils.csv_export import export_to_csv_file
 from utils.data_manager import DataManager
 from utils.icon_manager import IconManager
+from utils.privacy_mode import PrivacyModeState
 from utils.security_log import SecurityLog
 from utils.session_guard import SessionGuard
 from utils.styles import StyleManager, ThemeManager
@@ -87,6 +89,20 @@ class MainWindow(QMainWindow):
 
         # 安全日志（仅内存时间线；登录/导出/回滚等敏感操作记录）
         self.seclog = SecurityLog()
+
+        # 防肩窥模式（Ctrl+Shift+H 一键模糊 3 秒）
+        self.privacy = PrivacyModeState(duration_sec=3)
+        self._privacy_effect = QGraphicsOpacityEffect(self)
+        self._privacy_effect.setOpacity(1.0)
+        self.centralWidget().setGraphicsEffect(self._privacy_effect)
+        privacy_shortcut = QAction('防肩窥模式', self)
+        privacy_shortcut.setShortcut('Ctrl+Shift+H')
+        privacy_shortcut.triggered.connect(self.toggle_privacy_mode)
+        self.addAction(privacy_shortcut)
+        self._privacy_timer = QTimer(self)
+        self._privacy_timer.setSingleShot(True)
+        self._privacy_timer.setInterval(int(PrivacyModeState(duration_sec=3).duration * 1000))
+        self._privacy_timer.timeout.connect(self.refresh_privacy)
 
         # 系统托盘（开关从设置读取，默认关闭）
         self.minimize_to_tray = read_minimize_setting(settings)
@@ -245,8 +261,32 @@ class MainWindow(QMainWindow):
         dialog = EntryDetailDialog(entry, self)
         dialog.exec()
 
+    def toggle_privacy_mode(self):
+        """防肩窥切换：激活时窗口整体降不透明度到接近全隐"""
+        if self.privacy.is_active():
+            self.privacy.deactivate()
+        else:
+            self.privacy.activate()
+            self._privacy_timer.start()
+        self.refresh_privacy()
+
+    def refresh_privacy(self):
+        """按状态机刷新模糊效果（Qt 层订阅状态机输出）"""
+        if self.privacy.is_active():
+            self._privacy_effect.setOpacity(0.03)
+            remaining = self.privacy.remaining_sec()
+            self.statusBar().showMessage(f'防肩窥模式中…{remaining:.0f}s', 1000)
+            self._privacy_timer.start()
+        else:
+            self._privacy_effect.setOpacity(1.0)
+            self._privacy_effect = QGraphicsOpacityEffect(self)
+            self.centralWidget().setGraphicsEffect(self._privacy_effect)
+
     def show_stats(self):
         """展示密码库统计卡片"""
+        self.seclog.record('stats_viewed', '查看密码库统计')
+        dialog = StatsDialog(self.passwords, self)
+        dialog.exec()
         self.seclog.record('stats_viewed', '查看密码库统计')
         dialog = StatsDialog(self.passwords, self)
         dialog.exec()
