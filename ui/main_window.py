@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from utils.clipboard_guard import ClipboardGuard
 from utils.csv_export import export_to_csv_file
 from utils.data_manager import DataManager
 from utils.icon_manager import IconManager
@@ -89,6 +90,13 @@ class MainWindow(QMainWindow):
 
         # 安全日志（仅内存时间线；登录/导出/回滚等敏感操作记录）
         self.seclog = SecurityLog()
+
+        # 剪贴板残留防护（哈希存档持久化于 QSettings；绝不存明文）
+        self.clip_guard = ClipboardGuard()
+        self.clip_guard.load_hashes(
+            list(QSettings('SecretBook', 'AppSettings')
+                 .value('clipboard_hashes', []) or []))
+        self._copied_secret_hash = None
 
         # 防肩窥模式（Ctrl+Shift+H 一键模糊 3 秒）
         self.privacy = PrivacyModeState(duration_sec=3)
@@ -190,6 +198,7 @@ class MainWindow(QMainWindow):
         self.menu_manager.export_csv_requested.connect(self.export_csv_plaintext)
         self.menu_manager.stats_requested.connect(self.show_stats)
         self.menu_manager.seclog_requested.connect(self.show_security_log)
+        QTimer.singleShot(500, self.startup_clipboard_check)
         self.password_table.clipboard_password_copied.connect(self.on_password_copied)
         self.menu_manager.clipboard_clear_changed.connect(self.on_clipboard_clear_setting)
         self.menu_manager.tray_minimize_changed.connect(self.on_tray_minimize_setting)
@@ -295,6 +304,37 @@ class MainWindow(QMainWindow):
         """展示安全日志时间线"""
         dialog = SecurityLogDialog(self.seclog, self)
         dialog.exec()
+
+    def startup_clipboard_check(self):
+        """启动后检测剪贴板是否残留上次会话复制的密码（哈希比对，不读明文存档）"""
+        try:
+            from PySide6.QtWidgets import QApplication
+            text = QApplication.clipboard().text()
+        except Exception:
+            return
+        if self.clip_guard.is_sensitive(text):
+            reply = QMessageBox.question(
+                self, '剪贴板安全提醒',
+                '检测到剪贴板中可能残留上次复制的密码。\n\n'
+                '是否立即清除剪贴板？',
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+            if reply == QMessageBox.Yes:
+                QApplication.clipboard().clear()
+                self.statusBar().showMessage('剪贴板已清除', 3000)
+        # 恢复存档同步（guard 在启动时已从 QSettings 载入）
+
+    def on_password_copied_with_hash(self, password: str):
+        """复制密码：记录哈希存档（QSettings）+ 启动 30s 自动清空倒计时"""
+        if self.clipboard_clear_enabled:
+            h = self.clip_guard.record_copied(password)
+            QSettings('SecretBook', 'AppSettings').setValue(
+                'clipboard_hashes', self.clip_guard.export_hashes())
+            self._copied_secret_hash = h
+            self._clipboard_clear_timer.start()
+
+    def on_tray_minimize_setting(self, enabled: int):
+        """托盘最小化开关热更新"""
+        self.minimize_to_tray = bool(enabled)
 
     def export_csv_plaintext(self):
         """导出明文 CSV：强警告三重确认 → 文件对话框 → 写盘"""
