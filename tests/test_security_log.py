@@ -51,8 +51,8 @@ class TestThreadSafety:
         log = SecurityLog(max_entries=200)
 
         def worker(n):
-            for i in range(50):
-                log.record(f'w{n}_{i}')
+            for _i in range(50):
+                log.record(f'w{n}_{_i}')
 
         threads = [threading.Thread(target=worker, args=(n,)) for n in range(4)]
         for t in threads:
