@@ -18,6 +18,7 @@ class MenuManager(QObject):
     stats_requested = Signal()
     seclog_requested = Signal()
     clipboard_clear_changed = Signal(int)  # 1=开启 0=关闭
+    lock_overlay_changed = Signal(bool)   # True=开启遮罩功能
     tray_minimize_changed = Signal(int)    # 1=开启 0=关闭
     theme_changed = Signal(str)            # 'light' / 'dark'
 
@@ -106,6 +107,18 @@ class MenuManager(QObject):
 
         settings_menu.addSeparator()
 
+        # 锁屏遮罩开关（Ctrl+L 手动软锁定，默认开）
+        lock_overlay_action = QAction('锁屏遮罩（Ctrl+L 快速锁定）', self.main_window)
+        lock_overlay_action.setCheckable(True)
+        from utils.lock_overlay import read_enabled_setting
+        lock_overlay_action.setChecked(read_enabled_setting(
+            QSettings('SecretBook', 'AppSettings')))
+        lock_overlay_action.triggered.connect(
+            lambda checked: self._on_lock_overlay_changed(checked))
+        settings_menu.addAction(lock_overlay_action)
+
+        settings_menu.addSeparator()
+
         # 主题切换
         theme_menu = settings_menu.addMenu('主题')
         current_theme = str(QSettings('SecretBook', 'AppSettings')
@@ -144,6 +157,12 @@ class MenuManager(QObject):
         QSettings('SecretBook', 'AppSettings').setValue(
             'clipboard_auto_clear', int(checked))
         self.clipboard_clear_changed.emit(int(checked))
+
+    def _on_lock_overlay_changed(self, checked: bool):
+        """保存锁屏遮罩开关并广播（True=1 / False=0 统一布尔口径）"""
+        from utils.lock_overlay import write_enabled_setting
+        write_enabled_setting(QSettings('SecretBook', 'AppSettings'), checked)
+        self.lock_overlay_changed.emit(bool(checked))
 
     def _on_auto_lock_changed(self, minutes: int):
         """保存自动锁定设置并广播"""

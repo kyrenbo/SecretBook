@@ -16,12 +16,14 @@ from utils.clipboard_guard import ClipboardGuard
 from utils.csv_export import export_to_csv_file
 from utils.data_manager import DataManager
 from utils.icon_manager import IconManager
+from utils.lock_overlay import LockOverlayState, read_enabled_setting
 from utils.privacy_mode import PrivacyModeState
 from utils.security_log import SecurityLog
 from utils.session_guard import SessionGuard
 from utils.styles import StyleManager, ThemeManager
 from utils.tray_policy import read_minimize_setting, should_minimize_to_tray
 
+from .components.lock_overlay import LockOverlayWidget
 from .components.menu_manager import MenuManager
 from .components.password_table import PasswordTableWidget
 from .components.system_tray import SystemTray
@@ -112,10 +114,58 @@ class MainWindow(QMainWindow):
         self._privacy_timer.setInterval(int(PrivacyModeState(duration_sec=3).duration * 1000))
         self._privacy_timer.timeout.connect(self.refresh_privacy)
 
+        # 锁屏遮罩（Ctrl+L 手动软锁定：遮内容不销会话，解锁需重验主密码）
+        self.lock_state = LockOverlayState()
+
         # 系统托盘（开关从设置读取，默认关闭）
         self.minimize_to_tray = read_minimize_setting(settings)
         self._force_exit = False
         self.tray = SystemTray(self, self.windowIcon())
+
+    def _setup_lock_overlay(self):
+        """遮罩覆盖层挂在中央部件上（setup_ui 建好中央部件后调用）"""
+        self.lock_overlay = LockOverlayWidget(self.centralWidget())
+        self.lock_overlay.hide()
+        self.lock_overlay.unlock_attempted.connect(self._on_unlock_attempted)
+        lock_shortcut = QAction('锁定屏幕', self)
+        lock_shortcut.setShortcut('Ctrl+L')
+        lock_shortcut.triggered.connect(self.engage_lock_overlay)
+        self.addAction(lock_shortcut)
+
+    def engage_lock_overlay(self):
+        """Ctrl+L：进入遮罩锁定（开关关闭时忽略；幂等）"""
+        settings = QSettings('SecretBook', 'AppSettings')
+        if not read_enabled_setting(settings):
+            self.statusBar().showMessage('锁屏遮罩已在设置中关闭', 3000)
+            return
+        if not self.lock_state.engage():
+            return
+        self.seclog.record('lock_overlay', '手动锁屏（遮罩）')
+        self.lock_overlay.engage(self.data_manager.current_user or '')
+
+    def _on_unlock_attempted(self, password: str):
+        """遮罩解锁提交：login_user 重验主密码；连续失败升级强制注销"""
+        ok = self.data_manager.login_user(
+            self.data_manager.current_user or '', password)
+        unlocked, escalate = self.lock_state.attempt_unlock(ok)
+        if unlocked:
+            self.lock_overlay.disengage()
+            self.seclog.record('lock_overlay', '遮罩解锁成功')
+            self.statusBar().showMessage('已解锁', 3000)
+        elif escalate:
+            self.lock_overlay.disengage()
+            self.seclog.record('lock_overlay',
+                               f'连续 {self.lock_state.max_attempts} 次解锁失败，升级强制注销')
+            self.password_handler.force_logout()
+        else:
+            self.lock_overlay.show_failure(self.lock_state.remaining_attempts())
+
+    def resizeEvent(self, event):
+        """窗口缩放时保持遮罩覆盖整个中央部件"""
+        super().resizeEvent(event)
+        overlay = getattr(self, 'lock_overlay', None)
+        if overlay is not None:
+            overlay.setGeometry(self.centralWidget().rect())
 
     def setup_ui(self):
         """设置UI布局"""
@@ -141,6 +191,9 @@ class MainWindow(QMainWindow):
 
         # 状态栏
         self.setup_status_bar()
+
+        # 锁屏遮罩（中央部件建好后挂载，覆盖其上）
+        self._setup_lock_overlay()
 
     def set_window_icon(self):
         """设置窗口图标"""
