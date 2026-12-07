@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from utils.icon_manager import IconManager
-from utils.password_tools import evaluate_strength, generate_password
+from utils.password_tools import GeneratorHistory, evaluate_strength, generate_password
 from utils.styles import StyleManager
 
 # 强度条配色（与 styles.py 的信号灯体系一致）
@@ -83,6 +83,7 @@ class PasswordGeneratorDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.history = GeneratorHistory()
         self.setup_ui()
         self.apply_styles()
         self.regenerate()  # 打开即给出一个候选
@@ -157,10 +158,24 @@ class PasswordGeneratorDialog(QDialog):
                    self.symbols_cb, self.no_ambiguous_cb):
             cb.stateChanged.connect(self.regenerate)
 
+        # 生成历史回选（掩码显示防旁窥；仅会话内存不落盘）
+        history_row = QHBoxLayout()
+        history_row.addWidget(QLabel('本次生成历史'))
+        self.history_combo = QComboBox()
+        self.history_combo.addItem('（空）', None)
+        self.history_combo.currentIndexChanged.connect(self._restore_from_history)
+        history_row.addWidget(self.history_combo, stretch=1)
+        self.history_clear_btn = QPushButton('🗑')
+        self.history_clear_btn.setToolTip('清空生成历史')
+        self.history_clear_btn.setFixedWidth(32)
+        self.history_clear_btn.clicked.connect(self._clear_history)
+        history_row.addWidget(self.history_clear_btn)
+        layout.addLayout(history_row)
+
         # 按钮
         btn_row = QHBoxLayout()
         self.regenerate_btn = QPushButton('🔄 换一个')
-        self.regenerate_btn.clicked.connect(self.regenerate)
+        self.regenerate_btn.clicked.connect(self.new_candidate)
         self.use_btn = QPushButton('使用此密码')
         self.use_btn.clicked.connect(self.accept_generated)
         self.cancel_btn = QPushButton('取消')
@@ -188,6 +203,36 @@ class PasswordGeneratorDialog(QDialog):
             # 所有字符集被取消勾选：置空提示，等待用户勾选
             self.preview_edit.setPlaceholderText('请至少勾选一个字符集')
             self.preview_edit.clear()
+
+    def new_candidate(self):
+        """「换一个」：把当前候选压入历史（slider/checkbox 调参的预览变体不入历史），
+        再生成新候选"""
+        current = self.preview_edit.text()
+        if current:
+            self.history.add(current)
+        self._refresh_history_combo()
+        self.regenerate()
+
+    def _refresh_history_combo(self):
+        """历史下拉重绘：掩码显示防旁窥；恢复明文走 items()"""
+        self.history_combo.blockSignals(True)
+        self.history_combo.clear()
+        self.history_combo.addItem('（回选历史）', None)
+        for pw in self.history.items():
+            self.history_combo.addItem(
+                f'{GeneratorHistory.mask(pw)}  '
+                f'[{evaluate_strength(pw)["label"]}]', pw)
+        self.history_combo.blockSignals(False)
+
+    def _restore_from_history(self, index: int):
+        """从历史回选：密码恢复到预览框（保持当前遮罩状态）"""
+        pw = self.history_combo.itemData(index)
+        if pw:
+            self.preview_edit.setText(pw)
+
+    def _clear_history(self):
+        self.history.clear()
+        self._refresh_history_combo()
 
     def toggle_preview(self):
         hidden = self.preview_edit.echoMode() == QLineEdit.Password
