@@ -248,6 +248,7 @@ class PasswordGeneratorDialog(QDialog):
             QMessageBox.warning(self, '提示', '请至少勾选一个字符集')
             return
         self.password_generated.emit(self.preview_edit.text())
+        self.history.clear()   # 密码已采用：其余候选属敏感残留，立即清空
         self.accept()
 
     def apply_styles(self):
