@@ -3,6 +3,8 @@ from datetime import datetime
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QLineEdit, QMessageBox
 
+from utils.keepass_import import parse_keepass_csv
+
 
 class ImportExportHandler(QObject):
     """导入导出处理器"""
@@ -117,6 +119,67 @@ class ImportExportHandler(QObject):
                 self.passwords_updated.emit()
             else:
                 QMessageBox.critical(self.parent_window, '导入失败', message)
+
+    def import_keepass_csv(self):
+        """从 KeePass 导出的 CSV 导入（解析→预览确认→逐条保存）
+
+        解析在 utils/keepass_import（纯逻辑，可测）；这里只做 UI 编排：
+        - 保存阶段不强制：与现有库重复的条目跳过并计数，不静默覆盖
+        - 全程无明文落盘（解析在内存，保存走 data_manager 加密通道）
+        """
+        file_path, _ = QFileDialog.getOpenFileName(
+            self.parent_window,
+            '从 KeePass 导入',
+            '',
+            'KeePass CSV (*.csv);;所有文件 (*)'
+        )
+        if not file_path:
+            return
+
+        try:
+            result = parse_keepass_csv(file_path)
+        except ValueError as e:
+            QMessageBox.warning(self.parent_window, '解析失败', str(e))
+            return
+
+        entries = result['entries']
+        if not entries:
+            QMessageBox.information(
+                self.parent_window, '没有可导入的条目',
+                f'解析成功但没有得到有效条目（跳过 {result["skipped"]} 行）。')
+            return
+
+        cols = '、'.join(sorted(result['columns']))
+        reply = QMessageBox.question(
+            self.parent_window,
+            '确认导入',
+            f'识别到的列：{cols}\n\n'
+            f'将导入 {len(entries)} 条密码'
+            f'（解析阶段已跳过 {result["skipped"]} 行无效/重复行）。\n'
+            f'与现有密码库重复的条目将被跳过。\n\n'
+            f'继续导入吗？',
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+        if reply != QMessageBox.Yes:
+            return
+
+        saved = duplicate = failed = 0
+        for entry in entries:
+            ok, _, _ = self.data_manager.save_password(entry)
+            if ok:
+                saved += 1
+            elif '已存在' in _:
+                duplicate += 1
+            else:
+                failed += 1
+
+        summary = f'导入完成：新增 {saved} 条'
+        if duplicate:
+            summary += f'，与现有库重复跳过 {duplicate} 条'
+        if failed:
+            summary += f'，失败 {failed} 条'
+        summary += f'（解析跳过 {result["skipped"]} 行）。'
+        QMessageBox.information(self.parent_window, 'KeePass 导入', summary)
+        self.passwords_updated.emit()
 
     def handle_duplicate_passwords(self, duplicates: list):
         """处理重复密码"""

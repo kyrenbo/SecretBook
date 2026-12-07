@@ -97,8 +97,7 @@ ruff check .  # 代码检查
 - [x] v1.3.0 安全主题：密码健康报告 + 剪贴板自动清空 + 历史版本回滚
 - [x] v1.4.0 效率主题：表格排序 / 双击详情 / 系统托盘
 - [x] v1.5.0 体验主题：深色主题 / CSV 明文导出（强警告）/ HIBP 泄露查询 / TOTP / 到期提醒
-- [ ] v1.6.0 候选：KeePass CSV 导入 / 锁屏遮罩 / 安全日志
-- [ ] Have I Been Pwned 泄露查询（k-匿名）
+- [ ] v1.6.0 安全主题（进行中）：KeePass CSV 导入 ✅ / 剪贴板残留防护 ✅ / 锁屏遮罩 / 安全日志
 - [ ] 多语言支持（i18n）
 
 欢迎在 [Issues](https://github.com/kyrenbo/SecretBook/issues) 中提出建议。

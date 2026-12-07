@@ -196,6 +196,8 @@ class MainWindow(QMainWindow):
         self.menu_manager.auto_lock_changed.connect(self.session_guard.set_timeout)
         self.menu_manager.health_report_requested.connect(self.show_health_report)
         self.menu_manager.export_csv_requested.connect(self.export_csv_plaintext)
+        self.menu_manager.import_keepass_requested.connect(
+            self.import_export_handler.import_keepass_csv)
         self.menu_manager.stats_requested.connect(self.show_stats)
         self.menu_manager.seclog_requested.connect(self.show_security_log)
         QTimer.singleShot(500, self.startup_clipboard_check)
