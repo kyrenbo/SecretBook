@@ -167,3 +167,45 @@ def evaluate_strength(password: str) -> dict:
     score = max(0, min(4, score))
     return {'score': score, 'label': STRENGTH_LEVELS[score],
             'entropy': round(max(entropy, 0)), 'suggestions': suggestions}
+
+
+class GeneratorHistory:
+    """密码生成历史（会话内存态，绝不落盘——落盘违反本项目安全原则）。
+
+    供生成对话框「换一个」前暂存候选：生成多次后可回选之前出现的候选。
+    """
+
+    def __init__(self, max_entries: int = 12):
+        self._items: list[str] = []
+        self._max = max(1, max_entries)
+
+    def add(self, password: str) -> bool:
+        """压入一个候选（去重提升到最新）。空串忽略。返回是否新增"""
+        if not password:
+            return False
+        if password in self._items:
+            self._items.remove(password)
+            self._items.insert(0, password)
+            return False
+        self._items.insert(0, password)
+        self._items = self._items[:self._max]
+        return True
+
+    def items(self) -> list:
+        """候选列表副本（最新在前）"""
+        return list(self._items)
+
+    def clear(self) -> None:
+        self._items.clear()
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+    @staticmethod
+    def mask(password: str) -> str:
+        """安全显示掩码：首末字符保留，中间打码（旁窥不可读）"""
+        if not password:
+            return ''
+        if len(password) <= 2:
+            return '*' * len(password)
+        return f'{password[0]}{"*" * (len(password) - 2)}{password[-1]}'
