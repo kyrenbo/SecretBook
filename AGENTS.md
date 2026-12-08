@@ -27,3 +27,11 @@
 ## 工作流
 
 一切改动走分支 + PR（feat/fix/docs 前缀），不直接提交 main。CI：Ubuntu/Windows × Py3.9-3.13（3.9 仅 Windows）。
+
+## 界面约定（SDS 工作台，2026-12 起）
+
+- 主窗口为三栏工作台：图标轨（ui/icons.py 线性图标）| 单列列表（EntryListWidget）| 常驻详情（DetailPanelWidget）；健康仪表盘为独立页（HealthDashboardWidget）
+- 颜色一律走 SDS 令牌（utils/design_tokens），禁止在 ui/ 写裸 hex——新组件色值运行时读 ThemeManager.current() 的令牌包
+- emoji 图标已废弃；新图标先加进 ui/icons.py 注册表再使用
+- 复制密码的动作必须发 clipboard_password_copied（剪贴板防护钩子）
+- password_table.py 已退役（新列表为其信号契约的继承者），R3 删除
