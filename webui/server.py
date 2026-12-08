@@ -138,6 +138,5 @@ def watchdog(server: AppHTTPServer, grace_sec: float = 60.0):
     或换浏览器访问），自动杀后端曾导致「重开窗口登录无反应」。
     进程生命周期由用户控制（Ctrl+C / 任务管理器 / 窗口内退出按钮）。
     """
-    import os
     while True:
         time.sleep(5.0)   # 常驻观测；保留扩展点（如闲置提醒）
