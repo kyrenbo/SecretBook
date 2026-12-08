@@ -5,12 +5,20 @@ const $ = (id) => document.getElementById(id);
 let STATE = { items: [], currentId: null, filter: '', totpTimer: null };
 
 // 本地 JSON API 传输层（fetch → Python 后端；替代 pywebview 桥）
+let backendDown = false;
 async function call(method, payload) {
-  const r = await fetch('/api/' + method, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload || {}),
-  });
+  let r;
+  try {
+    r = await fetch('/api/' + method, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload || {}),
+    });
+  } catch (err) {
+    backendDown = true;
+    throw new Error('后端服务未连接——请重新运行 main_web.py 启动程序');
+  }
+  backendDown = false;
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
   return data;
@@ -29,7 +37,12 @@ const api = {
   update_entry: (p) => call('update_entry', p),
   delete_entry: (p) => call('delete_entry', p),
 };
-setInterval(() => api.heartbeat().catch(() => {}), 3000);
+setInterval(() => api.heartbeat().catch(() => {
+  if (!backendDown) {
+    backendDown = true;
+    toast('与后端服务断开——请重新运行 main_web.py');
+  }
+}), 3000);
 
 // ?demo=1：自动登录演示流（视觉验收用；正式入口不带参数不受影响）
 if (new URLSearchParams(location.search).get('demo') === '1') {
@@ -64,8 +77,14 @@ function switchPage(name) {
 
 /* ═══ 登录 ═══ */
 $('login-btn').onclick = async () => {
-  if (!api) return;
-  const r = await api.login($('login-user').value, $('login-pass').value);
+  let r;
+  try {
+    r = await api.login($('login-user').value, $('login-pass').value);
+  } catch (err) {
+    $('login-msg').textContent = err.message;
+    $('login-msg').style.color = 'var(--danger)';
+    return;
+  }
   if (r.ok) {
     $('view-login').classList.add('hidden');
     $('view-main').classList.remove('hidden');
