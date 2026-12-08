@@ -90,7 +90,7 @@ def driver(bridge):
             try:
                 if bridge.window.evaluate_js(cond_js):
                     return True
-            except Exception as e:   # noqa: BLE001 —— 桥未就绪时轮询属预期
+            except Exception as e:
                 print(f'  [wait] {e}', flush=True)
             time.sleep(0.3)
         return False
