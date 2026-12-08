@@ -131,12 +131,13 @@ def start_server(bridge: Bridge) -> tuple[str, AppHTTPServer]:
     return f'http://127.0.0.1:{port}', server
 
 
-def watchdog(server: AppHTTPServer, grace_sec: float = 15.0):
-    """前端心跳停止（窗口被关）→ 进程退出。首次心跳前不计时。"""
-    while server.last_beat is None:
-        time.sleep(0.5)
+def watchdog(server: AppHTTPServer, grace_sec: float = 60.0):
+    """心跳监控（状态观测用）。
+
+    设计变更：不再自动退出进程——关窗≠应用结束（用户可能重开窗口
+    或换浏览器访问），自动杀后端曾导致「重开窗口登录无反应」。
+    进程生命周期由用户控制（Ctrl+C / 任务管理器 / 窗口内退出按钮）。
+    """
+    import os
     while True:
-        if time.time() - server.last_beat > grace_sec:
-            import os
-            os._exit(0)   # 窗口已关，干净退出（守护线程不阻塞）
-        time.sleep(1.0)
+        time.sleep(5.0)   # 常驻观测；保留扩展点（如闲置提醒）
