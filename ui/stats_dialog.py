@@ -12,27 +12,33 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from utils import design_tokens
 from utils.icon_manager import IconManager
-from utils.styles import StyleManager
+from utils.styles import StyleManager, ThemeManager
 from utils.vault_stats import get_vault_stats
 
 
-def _card(label: str, value: str, color: str) -> QFrame:
-    from PySide6.QtWidgets import QFrame
+def _card(label: str, value: str, token_key: str) -> QFrame:
+    """统计卡片：value 色走 SDS 令牌键（主题切换即时生效）"""
+    theme = ThemeManager.current()
+    c = design_tokens.color
     frame = QFrame()
     frame.setStyleSheet(
-        'QFrame { background: #f8f9fa; border: 1px solid #e0e0e0;'
-        ' border-radius: 8px; }')
+        f"QFrame {{ background: {c(theme, 'bg.canvas')};"
+        f" border: 1px solid {c(theme, 'border.strong')};"
+        f" border-radius: {c(theme, 'radius.md')}; }}")
     col = QVBoxLayout(frame)
     col.setContentsMargins(10, 10, 10, 10)
     val = QLabel(value)
     val.setAlignment(Qt.AlignCenter)
     val.setFont(QFont('Microsoft YaHei', 18, QFont.Bold))
-    val.setStyleSheet(f'color: {color}; border: none; background: transparent;')
+    val.setStyleSheet(
+        f'color: {c(theme, token_key)}; border: none; background: transparent;')
     lab = QLabel(label)
     lab.setAlignment(Qt.AlignCenter)
     lab.setStyleSheet(
-        'color: #6c757d; font-size: 12px; border: none; background: transparent;')
+        f"color: {c(theme, 'text.muted')}; font-size: 12px;"
+        'border: none; background: transparent;')
     col.addWidget(val)
     col.addWidget(lab)
     return frame
@@ -48,6 +54,8 @@ class StatsDialog(QDialog):
         self.apply_styles()
 
     def setup_ui(self):
+        theme = ThemeManager.current()
+        c = design_tokens.color
         IconManager.set_window_icon(self)
         self.setWindowTitle('密码库统计')
         self.setFixedSize(560, 380)
@@ -60,7 +68,7 @@ class StatsDialog(QDialog):
         title = QLabel('📊 密码库统计')
         title.setAlignment(Qt.AlignCenter)
         title.setFont(QFont('Microsoft YaHei', 14, QFont.Bold))
-        title.setStyleSheet('color: #2c3e50;')
+        title.setStyleSheet(f"color: {c(theme, 'text.secondary')};")
         layout.addWidget(title)
 
         grid = QGridLayout()
@@ -68,24 +76,26 @@ class StatsDialog(QDialog):
 
         score = self.stats['avg_score']
         score_text = f'{score:.1f}' if score is not None else '—'
-        score_color = '#27ae60' if (score or 0) >= 3 else ('#f39c12' if (score or 0) >= 2 else '#e74c3c')
+        score_token = ('status.success' if (score or 0) >= 3
+                       else ('status.warning' if (score or 0) >= 2
+                             else 'status.danger'))
 
         cards = [
-            ('总条数', str(self.stats['total']), '#2c3e50'),
-            ('平均强度分', score_text, score_color),
-            ('强密码', str(self.stats['strong_count']), '#27ae60'),
-            ('弱密码', str(self.stats['weak_count']), '#e74c3c'),
-            ('超龄（>90天）', str(self.stats['stale_count']), '#f39c12'),
-            ('近7天更新', str(self.stats['recent_count']), '#3498db'),
+            ('总条数', str(self.stats['total']), 'text.secondary'),
+            ('平均强度分', score_text, score_token),
+            ('强密码', str(self.stats['strong_count']), 'status.success'),
+            ('弱密码', str(self.stats['weak_count']), 'status.danger'),
+            ('超龄（>90天）', str(self.stats['stale_count']), 'status.warning'),
+            ('近7天更新', str(self.stats['recent_count']), 'status.info'),
         ]
-        for i, (label, value, color) in enumerate(cards):
-            grid.addWidget(_card(label, value, color), i // 3, i % 3)
+        for i, (label, value, token_key) in enumerate(cards):
+            grid.addWidget(_card(label, value, token_key), i // 3, i % 3)
         layout.addLayout(grid)
 
         hint = QLabel('口径说明：超龄与近 7 天基于 updated_at/created_at；'
                       '平均强度分为 0-4（与强度评估一致）。')
         hint.setWordWrap(True)
-        hint.setStyleSheet('color: #95a5a6; font-size: 11px;')
+        hint.setStyleSheet(f"color: {c(theme, 'text.muted')}; font-size: 11px;")
         layout.addWidget(hint)
 
         layout.addStretch()

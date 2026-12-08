@@ -144,6 +144,10 @@ class TestNoHardcodedColors:
         'ui/security_log_dialog.py',
         'ui/health_dialog.py',
         'ui/password_dialog.py',
+        'ui/stats_dialog.py',
+        'ui/login_dialog.py',
+        'ui/components/menu_manager.py',
+        'ui/csv_warning_dialog.py',
     ]
     HEX_RE = re.compile(r'#[0-9a-fA-F]{6}\b')
 

@@ -12,10 +12,11 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from utils import design_tokens
 from utils.data_manager import DataManager
 from utils.icon_manager import IconManager
 from utils.security_log import SecurityLog
-from utils.styles import StyleManager
+from utils.styles import StyleManager, ThemeManager
 
 # 勾选框对勾图标（SVG data URI，过长拆行拼接）
 _CHECK_ICON_URI = "data:image/svg+xml;base64," + (
@@ -25,6 +26,11 @@ _CHECK_ICON_URI = "data:image/svg+xml;base64," + (
     "d2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2lu"
     "PSJyb3VuZCIvPgo8L3N2Zz4K"
 )
+
+def _c(key: str) -> str:
+    """当前主题下的令牌色值（内联简写）"""
+    return design_tokens.color(ThemeManager.current(), key)
+
 
 
 class LoginDialog(QDialog):
@@ -53,7 +59,7 @@ class LoginDialog(QDialog):
         title = QLabel('🔐 密码管理')
         title.setAlignment(Qt.AlignCenter)
         title.setFont(QFont('Microsoft YaHei', 20, QFont.Bold))
-        title.setStyleSheet("color: #2c3e50;")
+        title.setStyleSheet(f"color: {_c('text.secondary')};")
         layout.addWidget(title)
 
         # 表单
@@ -63,7 +69,7 @@ class LoginDialog(QDialog):
         # 用户名标签
         username_label = QLabel('用户名:')
         username_label.setFont(QFont('Microsoft YaHei', 12))
-        username_label.setStyleSheet("color: #34495e; font-weight: 500;")
+        username_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
 
         self.username_edit = QLineEdit()
         self.username_edit.setPlaceholderText('请输入用户名')
@@ -72,7 +78,7 @@ class LoginDialog(QDialog):
         # 密码标签
         password_label = QLabel('密码:')
         password_label.setFont(QFont('Microsoft YaHei', 12))
-        password_label.setStyleSheet("color: #34495e; font-weight: 500;")
+        password_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
 
         self.password_edit = QLineEdit()
         self.password_edit.setEchoMode(QLineEdit.Password)
@@ -87,23 +93,24 @@ class LoginDialog(QDialog):
 
         self.remember_password_cb = QCheckBox('记住密码')
         self.remember_password_cb.setFont(QFont('Microsoft YaHei', 10))
-        stylesheet = """
-            QCheckBox {
-                color: #34495e;
+        t = design_tokens.tokens(ThemeManager.current())
+        stylesheet = f"""
+            QCheckBox {{
+                color: {t['text.secondary']};
                 spacing: 8px;
-            }
-            QCheckBox::indicator {
+            }}
+            QCheckBox::indicator {{
                 width: 16px;
                 height: 16px;
-                border: 2px solid #bdc3c7;
+                border: 2px solid {t['border.strong']};
                 border-radius: 3px;
-                background-color: white;
-            }
-            QCheckBox::indicator:checked {
-                background-color: #3498db;
-                border-color: #3498db;
-                image: url({URI});
-            }
+                background-color: {t['bg.surface']};
+            }}
+            QCheckBox::indicator:checked {{
+                background-color: {t['accent.base']};
+                border-color: {t['accent.base']};
+                image: url({{URI}});
+            }}
         """
         self.remember_password_cb.setStyleSheet(stylesheet.replace("{URI}", _CHECK_ICON_URI))
         remember_layout.addWidget(self.remember_password_cb)

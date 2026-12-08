@@ -19,8 +19,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from utils import design_tokens
 from utils.icon_manager import IconManager
-from utils.styles import StyleManager
+from utils.styles import StyleManager, ThemeManager
 
 _CONFIRM_WORD = 'EXPORT'
 
@@ -49,7 +50,8 @@ class CsvWarningDialog(QDialog):
         title = QLabel(text)
         title.setAlignment(Qt.AlignCenter)
         title.setFont(QFont('Microsoft YaHei', 14, QFont.Bold))
-        title.setStyleSheet('color: #c0392b;')
+        title.setStyleSheet(
+            f"color: {design_tokens.color(ThemeManager.current(), 'status.danger')};")
         return title
 
     def _clear(self):
@@ -66,7 +68,8 @@ class CsvWarningDialog(QDialog):
         self.layout_root.addWidget(self._base_title('⚠️ 这将导出完全明文的密码'))
 
         body = QLabel(
-            f'<div style="background:#fdf0ef; border:2px solid #e74c3c;'
+            f'<div style="background:{design_tokens.color(ThemeManager.current(), "status.danger.soft")};'
+    f'border:2px solid {design_tokens.color(ThemeManager.current(), "status.danger")};'
             f'border-radius:8px; padding:14px;">'
             f'<b>即将导出 {len(self.passwords)} 条密码记录为 CSV 明文文件。</b><br><br>'
             f'明文 CSV 意味着：<br>'
@@ -114,7 +117,9 @@ class CsvWarningDialog(QDialog):
         self.confirm_edit.setPlaceholderText(_CONFIRM_WORD)
         self.layout_root.addWidget(self.confirm_edit)
         self.confirm_hint = QLabel('')
-        self.confirm_hint.setStyleSheet('color: #c0392b; font-size: 12px;')
+        self.confirm_hint.setStyleSheet(
+            f"color: {design_tokens.color(ThemeManager.current(), 'status.danger')};"
+            'font-size: 12px;')
         self.layout_root.addWidget(self.confirm_hint)
         self.layout_root.addStretch()
         self._add_nav_buttons()
