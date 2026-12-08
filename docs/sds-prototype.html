@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>SecretBook SDS 设计系统原型 · 全界面（浅/深）</title>
+<style>
+  :root {
+    /* ===== SDS light 令牌（与 utils/design_tokens.py 一致） ===== */
+    --l-bg-canvas:#f4f6f8; --l-bg-surface:#ffffff; --l-bg-raised:#ffffff;
+    --l-text-pri:#1e2530; --l-text-sec:#3d4756; --l-text-muted:#778392; --l-text-dis:#aab3bf;
+    --l-border-s:#c9d1dc; --l-border-sub:#e3e8ee;
+    --l-accent:#1e7a46; --l-accent-h:#186639; --l-accent-soft:#e2f1e8; --l-accent-on:#ffffff;
+    --l-success:#1e7a46; --l-success-soft:#e2f1e8; --l-warn:#b45309; --l-warn-soft:#fdf0dd;
+    --l-danger:#c2352f; --l-danger-soft:#fce8e7; --l-info:#2563eb; --l-info-soft:#e3edfd;
+    --l-th:#eef1f4; --l-zebra:#f7f9fa; --l-t-hover:#e9f2ec; --l-t-sel:#d7eadd;
+    --l-menu:#ffffff;
+    /* ===== SDS dark 令牌 ===== */
+    --d-bg-canvas:#14171c; --d-bg-surface:#1d2129; --d-bg-raised:#242933;
+    --d-text-pri:#e6eaf0; --d-text-sec:#c0c8d2; --d-text-muted:#8b95a3; --d-text-dis:#5c6673;
+    --d-border-s:#3a4150; --d-border-sub:#2a303b;
+    --d-accent:#3aa564; --d-accent-h:#48b873; --d-accent-soft:#1e3328; --d-accent-on:#08130c;
+    --d-success:#48b873; --d-success-soft:#1e3328; --d-warn:#e09a3e; --d-warn-soft:#332918;
+    --d-danger:#e06058; --d-danger-soft:#371e1d; --d-info:#5a90e8; --d-info-soft:#1c2a42;
+    --d-th:#21262e; --d-zebra:#191d24; --d-t-hover:#22302a; --d-t-sel:#284436;
+    --d-menu:#20242d;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Microsoft YaHei','Segoe UI',sans-serif; }
+  body { background:#dfe3e8; padding:26px; color:#1e2530; }
+  h1 { font-size:24px; margin-bottom:4px; }
+  .sub { color:#666; font-size:13px; margin-bottom:28px; max-width:900px; line-height:1.6; }
+  h2.sec { font-size:18px; margin:34px 0 12px; padding-left:10px; border-left:4px solid #1e7a46; }
+  .pair { display:flex; gap:18px; flex-wrap:wrap; }
+  .shot { flex:1; min-width:470px; }
+  .tag { font-size:12px; font-weight:700; margin-bottom:6px; display:inline-block;
+         padding:2px 10px; border-radius:10px; }
+  .tag.l { background:#ffffff; color:#1e7a46; border:1px solid #c9d1dc; }
+  .tag.d { background:#14171c; color:#3aa564; border:1px solid #3a4150; }
+  .note { font-size:12px; color:#556; margin-top:8px; line-height:1.6; }
+
+  /* ════════ SDS 解剖 ════════ */
+  .anatomy { background:#fff; border-radius:14px; padding:22px; box-shadow:0 2px 10px rgba(0,0,0,.07); }
+  .tokrow { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0 16px; }
+  .tok { text-align:center; font-size:10px; color:#445; }
+  .tok .c { width:44px; height:30px; border-radius:6px; border:1px solid rgba(0,0,0,.12); margin-bottom:3px; }
+  .tokgrid { display:grid; grid-template-columns:1fr 1fr; gap:22px; margin-top:14px; }
+  .typeline { font-size:13px; color:#333; margin:6px 0; }
+  .spacing { display:flex; gap:6px; align-items:flex-end; }
+  .spacing .b { background:#1e7a46; border-radius:3px; }
+  .states-demo { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .mono { font-family:Consolas,monospace; }
+
+  /* ════════ 屏幕骨架（双主题通用结构，令牌注入） ════════ */
+  .screen { border-radius:12px; overflow:hidden; font-size:12px; border:1px solid rgba(0,0,0,.14); }
+  .screen.light { background:var(--l-bg-canvas); color:var(--l-text-pri); }
+  .screen.dark  { background:var(--d-bg-canvas); color:var(--d-text-pri); }
+  .screen .bar { padding:9px 16px; font-weight:600; font-size:13px; }
+  .screen.light .bar { background:var(--l-bg-surface); color:var(--l-window-title,#14352a); border-bottom:1px solid var(--l-border-sub); }
+  .screen.dark  .bar { background:var(--d-bg-surface); color:#e6f0ea; border-bottom:1px solid var(--d-border-sub); }
+
+  .login-body { padding:40px 0 34px; text-align:center; }
+  .login-body .logo { font-size:30px; }
+  .login-body .t { font-size:16px; font-weight:700; margin:6px 0 2px; }
+  .login-body .d { font-size:11px; margin-bottom:18px; }
+  .screen.light .login-body .d { color:var(--l-text-muted); }
+  .screen.dark  .login-body .d { color:var(--d-text-muted); }
+  .lfield { width:280px; margin:0 auto 10px; text-align:left; }
+  .lfield label { font-size:11px; display:block; margin-bottom:4px; }
+  .lfield .in { padding:8px 12px; border-radius:8px; font-size:12px; border:1.5px solid; }
+  .screen.light .lfield label { color:var(--l-text-sec); }
+  .screen.dark  .lfield label { color:var(--d-text-sec); }
+  .screen.light .lfield .in { background:#fff; border-color:var(--l-border-s); color:var(--l-text-pri); }
+  .screen.dark  .lfield .in { background:var(--d-bg-surface); border-color:var(--d-border-s); color:var(--d-text-pri); }
+  .lfield .in.focus { border-width:2px; padding:7px 11px; }
+  .screen.light .lfield .in.focus { border-color:var(--l-accent); background:#fbfdfb; }
+  .screen.dark  .lfield .in.focus { border-color:var(--d-accent); }
+  .btn { border:none; border-radius:8px; padding:8px 20px; font-size:12px; font-weight:600; cursor:pointer; }
+  .btn.primary-l { background:var(--l-accent); color:var(--l-accent-on); }
+  .btn.primary-d { background:var(--d-accent); color:var(--d-accent-on); }
+  .btn.ghost-l { background:transparent; color:var(--l-text-sec); border:1.5px solid var(--l-border-s); }
+  .btn.ghost-d { background:transparent; color:var(--d-text-sec); border:1.5px solid var(--d-border-s); }
+  .btn.danger-l { background:var(--l-danger); color:#fff; }
+  .btn.danger-d { background:var(--d-danger); color:#fff; }
+
+  .toolbar { padding:8px 14px; display:flex; gap:8px; align-items:center; }
+  .screen.light .toolbar { background:var(--l-bg-surface); border-bottom:1px solid var(--l-border-sub); }
+  .screen.dark  .toolbar { background:var(--d-bg-surface); border-bottom:1px solid var(--d-border-sub); }
+  .search { flex:1; padding:7px 11px; border-radius:8px; font-size:12px; border:1.5px solid; }
+  .screen.light .search { background:#fff; border-color:var(--l-border-s); color:var(--l-text-pri); }
+  .screen.dark  .search { background:var(--d-bg-surface); border-color:var(--d-border-s); color:var(--d-text-pri); }
+  .screen.light .search.focus { border:2px solid var(--l-accent); padding:6px 10px; }
+  .screen.dark  .search.focus { border:2px solid var(--d-accent); padding:6px 10px; }
+  .layout2 { display:flex; min-height:196px; }
+  .side { width:118px; padding:10px 8px; font-size:11.5px; }
+  .screen.light .side { background:var(--l-bg-canvas); color:var(--l-text-sec); }
+  .screen.dark  .side { background:var(--d-bg-canvas); color:var(--d-text-sec); }
+  .sitem { padding:6px 11px; border-radius:8px; margin-bottom:2px; }
+  .screen.light .sitem.on { background:var(--l-accent-soft); color:#14352a; font-weight:700; }
+  .screen.dark  .sitem.on { background:var(--d-accent-soft); color:#dff0e6; font-weight:700; }
+  .main { flex:1; padding:8px 12px; }
+  .screen.light .main { background:var(--l-bg-surface); }
+  .screen.dark  .main { background:var(--d-bg-surface); }
+  table { width:100%; border-collapse:collapse; font-size:11.5px; }
+  th { text-align:left; padding:7px 8px; font-weight:600; }
+  td { padding:7px 8px; }
+  tr.r2 td { border-top:1px solid rgba(128,128,128,.14); }
+  .screen.light th { background:var(--l-th); color:var(--l-text-sec); }
+  .screen.dark  th { background:var(--d-th); color:var(--d-text-sec); }
+  .screen.light tr.z { background:var(--l-zebra); }
+  .screen.dark  tr.z { background:var(--d-zebra); }
+  .screen.light tr.hov { background:var(--l-t-hover); }
+  .screen.dark  tr.hov { background:var(--d-t-hover); }
+  .screen.light tr.sel td:first-child { box-shadow:inset 3px 0 0 var(--l-accent); }
+  .screen.dark  tr.sel td:first-child { box-shadow:inset 3px 0 0 var(--d-accent); }
+  .screen.light tr.sel { background:var(--l-t-sel); }
+  .screen.dark  tr.sel { background:var(--d-t-sel); }
+  .ok { font-weight:600; } .w2 { font-weight:600; } .dg { font-weight:600; }
+  .screen.light .ok { color:var(--l-success); } .screen.dark .ok { color:var(--d-success); }
+  .screen.light .w2 { color:var(--l-warn); }   .screen.dark .w2 { color:var(--d-warn); }
+  .screen.light .dg { color:var(--l-danger); } .screen.dark .dg { color:var(--d-danger); }
+  .pill { display:inline-block; padding:1px 9px; border-radius:10px; font-size:10.5px; }
+  .screen.light .pill.w { background:var(--l-warn-soft); color:var(--l-warn); }
+  .screen.light .pill.d { background:var(--l-danger-soft); color:var(--l-danger); }
+  .screen.dark  .pill.w { background:var(--d-warn-soft); color:var(--d-warn); }
+  .screen.dark  .pill.d { background:var(--d-danger-soft); color:var(--d-danger); }
+  .status { padding:6px 14px; font-size:10.5px; display:flex; justify-content:space-between; }
+  .screen.light .status { background:var(--l-bg-surface); color:var(--l-text-muted); border-top:1px solid var(--l-border-sub); }
+  .screen.dark  .status { background:var(--d-bg-surface); color:var(--d-text-muted); border-top:1px solid var(--d-border-sub); }
+  .totp { font-family:Consolas,monospace; letter-spacing:2px; font-weight:600; }
+  .screen.light .totp { color:var(--l-info); } .screen.dark .totp { color:var(--d-info); }
+  .meter { height:6px; border-radius:4px; width:74px; display:inline-block; vertical-align:middle; }
+  .screen.light .meter { background:var(--l-border-sub); } .screen.dark .meter { background:var(--d-border-sub); }
+  .meter i { display:block; height:100%; border-radius:4px; }
+  .screen.light .meter i.g { background:var(--l-accent); } .screen.dark .meter i.g { background:var(--d-accent); }
+  .screen.light .meter i.o { background:var(--l-warn); }   .screen.dark .meter i.o { background:var(--d-warn); }
+  .screen.light .meter i.r { background:var(--l-danger); } .screen.dark .meter i.r { background:var(--d-danger); }
+
+  /* 对话框骨架 */
+  .dlg-wrap { padding:26px 0; display:flex; justify-content:center; }
+  .dlg { width:320px; border-radius:12px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,.25); }
+  .screen.light .dlg { background:var(--l-bg-surface); border:1px solid var(--l-border-sub); }
+  .screen.dark  .dlg { background:var(--d-bg-raised); border:1px solid var(--d-border-sub); }
+  .dlg .h { padding:12px 18px; font-size:13px; font-weight:700; }
+  .screen.light .dlg .h { color:var(--l-window-title,#14352a); border-bottom:1px solid var(--l-border-sub); }
+  .screen.dark  .dlg .h { color:#e6f0ea; border-bottom:1px solid var(--d-border-sub); }
+  .dlg .b { padding:14px 18px; }
+  .frow { margin-bottom:10px; text-align:left; }
+  .frow label { font-size:11px; display:block; margin-bottom:4px; }
+  .screen.light .frow label { color:var(--l-text-sec); } .screen.dark .frow label { color:var(--d-text-sec); }
+  .frow .in { width:100%; padding:7px 11px; border-radius:8px; font-size:12px; border:1.5px solid; }
+  .screen.light .frow .in { background:#fff; border-color:var(--l-border-s); color:var(--l-text-pri); }
+  .screen.dark  .frow .in { background:var(--d-bg-surface); border-color:var(--d-border-s); color:var(--d-text-pri); }
+  .frow .req { color:var(--l-danger); }
+  .screen.dark .frow .req { color:var(--d-danger); }
+  .dlg .f { padding:12px 18px; display:flex; gap:8px; justify-content:flex-end; }
+  .kv { display:flex; justify-content:space-between; padding:6px 0; font-size:11.5px; border-bottom:1px dashed rgba(128,128,128,.2); }
+  .screen.light .kv span:first-child { color:var(--l-text-muted); } .screen.dark .kv span:first-child { color:var(--d-text-muted); }
+  .statgrid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:10px; }
+  .stat { border-radius:8px; padding:9px; text-align:center; }
+  .screen.light .stat { background:var(--l-bg-canvas); }
+  .screen.dark  .stat { background:var(--d-bg-canvas); }
+  .stat .n { font-size:19px; font-weight:700; }
+  .stat .l { font-size:10px; }
+  .screen.light .stat .l { color:var(--l-text-muted); } .screen.dark .stat .l { color:var(--d-text-muted); }
+  .logline { font-size:11px; padding:5px 0; border-bottom:1px dashed rgba(128,128,128,.18); display:flex; gap:8px; }
+  .screen.light .logline .t2 { color:var(--l-text-muted); } .screen.dark .logline .t2 { color:var(--d-text-muted); }
+  .lockdemo { position:relative; height:100%; }
+  .lockmask { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; }
+  .screen.light .lockmask { background:rgba(20,32,26,.86); color:#e6f0ea; }
+  .screen.dark  .lockmask { background:rgba(8,10,14,.88); color:#e6f0ea; }
+</style>
+</head>
+<body>
+<h1>SecretBook · SDS 设计系统原型（R1 引擎令牌实渲）</h1>
+<div class="sub">
+  所有颜色/字体/圆角/间距均为 <b>utils/design_tokens.py 中已合并的令牌值</b>（墨绿专业系，浅色=修复后的真实主题，深色=精修版）。
+  本页覆盖：① 设计系统解剖 ② 登录 ③ 主界面 ④ 条目详情（TOTP）⑤ 健康报告 ⑥ 生成器（历史回选）⑦ 锁屏遮罩。
+  灰字注释 = R2 将迁移的部分（对话框仍在用旧硬编码样式，令牌化后与本页一致）。
+</div>
+
+<!-- ══════════ ① 设计系统解剖 ══════════ -->
+<h2 class="sec">① 设计系统解剖（SDS 四层令牌）</h2>
+<div class="anatomy">
+  <b style="font-size:13px">色彩令牌（38 键语义色，此处展示核心 18 个）</b>
+  <div class="tokrow">
+    <div class="tok"><div class="c" style="background:#f4f6f8"></div>bg.canvas</div>
+    <div class="tok"><div class="c" style="background:#ffffff"></div>bg.surface</div>
+    <div class="tok"><div class="c" style="background:#14171c"></div>dark.canvas</div>
+    <div class="tok"><div class="c" style="background:#1d2129"></div>dark.surface</div>
+    <div class="tok"><div class="c" style="background:#1e7a46"></div>accent.base</div>
+    <div class="tok"><div class="c" style="background:#186639"></div>accent.hover</div>
+    <div class="tok"><div class="c" style="background:#e2f1e8"></div>accent.soft</div>
+    <div class="tok"><div class="c" style="background:#3aa564"></div>dark.accent</div>
+    <div class="tok"><div class="c" style="background:#1e7a46"></div>success</div>
+    <div class="tok"><div class="c" style="background:#b45309"></div>warning</div>
+    <div class="tok"><div class="c" style="background:#c2352f"></div>danger</div>
+    <div class="tok"><div class="c" style="background:#2563eb"></div>info</div>
+    <div class="tok"><div class="c" style="background:#1e2530"></div>text.primary</div>
+    <div class="tok"><div class="c" style="background:#778392"></div>text.muted</div>
+    <div class="tok"><div class="c" style="background:#c9d1dc"></div>border.strong</div>
+    <div class="tok"><div class="c" style="background:#e3e8ee"></div>border.subtle</div>
+  </div>
+  <div class="tokgrid">
+    <div>
+      <b style="font-size:12px">字体令牌</b>
+      <div class="typeline"><b>size.xl 18px</b> — 对话框标题「生成强密码」</div>
+      <div class="typeline" style="font-size:13px"><b>base 13px</b> — 正文/输入框（本行）</div>
+      <div class="typeline" style="font-size:11px"><b>sm 12px · muted</b> — 辅助说明文字</div>
+      <div class="typeline mono" style="font-size:15px;letter-spacing:2px"><b>TOTP 482 915</b> — mono 字族 + tabular</div>
+    </div>
+    <div>
+      <b style="font-size:12px">几何 & 动效令牌</b>
+      <div class="typeline">圆角：sm 4px · md 8px · lg 12px · pill 16px（按钮全 8px）</div>
+      <div class="typeline">间距节奏：4 / 8 / 12 / 16 / 24px</div>
+      <div class="typeline">控件高：30px 统一</div>
+      <div class="typeline">动效：120ms（快）/ 180ms（常规）/ 260ms（慢）ease-in-out</div>
+    </div>
+  </div>
+  <b style="font-size:12px">组件状态（主按钮四态 · 实际 QSS 均已覆盖）</b>
+  <div class="states-demo" style="margin-top:8px">
+    <button class="btn" style="background:#186639;color:#fff">hover</button>
+    <button class="btn primary-l">base</button>
+    <button class="btn" style="background:#125231;color:#fff">pressed</button>
+    <button class="btn" style="background:#aab3bf;color:#fff">disabled</button>
+    <span style="font-size:11px;color:#666">← 同一令牌四态，全局 QSS 已生效</span>
+  </div>
+</div>
+
+<!-- ══════════ ② 登录 ══════════ -->
+<h2 class="sec">② 登录界面</h2>
+<div class="pair">
+  <div class="shot"><span class="tag l">浅色（修复版——此前完全无样式）</span>
+    <div class="screen light">
+      <div class="login-body">
+        <div class="logo">🔐</div>
+        <div class="t">SecretBook 密码本</div>
+        <div class="d">本地加密 · 不联网 · 不上传</div>
+        <div class="lfield"><label>用户名</label><div class="in focus">ren</div></div>
+        <div class="lfield"><label>主密码</label><div class="in">••••••••••••</div></div>
+        <button class="btn primary-l">解锁密码库</button>
+        <div style="margin-top:14px"><span class="btn ghost-l" style="font-size:11px;padding:6px 14px">新建密码库</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="shot"><span class="tag d">深色</span>
+    <div class="screen dark">
+      <div class="login-body">
+        <div class="logo">🔐</div>
+        <div class="t">SecretBook 密码本</div>
+        <div class="d">本地加密 · 不联网 · 不上传</div>
+        <div class="lfield"><label>用户名</label><div class="in focus">ren</div></div>
+        <div class="lfield"><label>主密码</label><div class="in">••••••••••••</div></div>
+        <button class="btn primary-d">解锁密码库</button>
+        <div style="margin-top:14px"><span class="btn ghost-d" style="font-size:11px;padding:6px 14px">新建密码库</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="note">R2 改进点：登录对话框当前 7 处硬编码色值将迁令牌；主密码输入框 focus 态将获得与原型一致的 2px 墨绿描边。</div>
+
+<!-- ══════════ ③ 主界面 ══════════ -->
+<h2 class="sec">③ 主界面（R1 已生效区域）</h2>
+<div class="pair">
+  <div class="shot"><span class="tag l">浅色</span>
+    <div class="screen light">
+      <div class="bar">🔐 密码本 — ren</div>
+      <div class="toolbar"><div class="search">🔍 搜索网站 / 用户名 / 备注…</div><button class="btn primary-l">＋ 新增</button></div>
+      <div class="layout2">
+        <div class="side">
+          <div class="sitem on">全部 (24)</div><div class="sitem">社交 (6)</div>
+          <div class="sitem">邮箱 (4)</div><div class="sitem">金融 (5)</div><div class="sitem">工作 (9)</div>
+        </div>
+        <div class="main"><table>
+          <tr><th>网站/应用</th><th>用户名</th><th>强度</th><th>到期</th></tr>
+          <tr><td>GitHub</td><td>kyrenbo</td><td class="ok">强 92 <span class="meter"><i class="g" style="width:70%"></i></span></td><td>✓</td></tr>
+          <tr class="z"><td>QQ 邮箱</td><td>ren@qq</td><td class="w2">中 61 <span class="meter"><i class="o" style="width:45%"></i></span></td><td><span class="pill w">⚠ 12 天</span></td></tr>
+          <tr class="hov sel"><td>招商银行</td><td>ren01</td><td class="ok">强 88 <span class="meter"><i class="g" style="width:66%"></i></span></td><td>✓</td></tr>
+          <tr class="z"><td>微博</td><td>@ren</td><td class="dg">弱 34 <span class="meter"><i class="r" style="width:25%"></i></span></td><td><span class="pill d">已超期</span></td></tr>
+        </table></div>
+      </div>
+      <div class="status"><span>24 条 · 平均强度 78 · 2 条超龄</span><span>🔒 已加密</span></div>
+    </div>
+  </div>
+  <div class="shot"><span class="tag d">深色</span>
+    <div class="screen dark">
+      <div class="bar">🔐 密码本 — ren</div>
+      <div class="toolbar"><div class="search focus">🔍 搜索…</div><button class="btn primary-d">＋ 新增</button></div>
+      <div class="layout2">
+        <div class="side">
+          <div class="sitem on">全部 (24)</div><div class="sitem">社交 (6)</div>
+          <div class="sitem">邮箱 (4)</div><div class="sitem">金融 (5)</div>
+        </div>
+        <div class="main"><table>
+          <tr><th>网站/应用</th><th>用户名</th><th>2FA</th><th>强度</th></tr>
+          <tr><td>GitHub</td><td>kyrenbo</td><td class="totp">482 915</td><td class="ok">92</td></tr>
+          <tr class="z"><td>QQ 邮箱</td><td>ren@qq</td><td>—</td><td class="w2">61</td></tr>
+          <tr class="hov sel"><td>招商银行</td><td>ren01</td><td class="totp">703 122</td><td class="ok">88</td></tr>
+        </table></div>
+      </div>
+      <div class="status"><span>24 条</span><span>🔒 已加密</span></div>
+    </div>
+  </div>
+</div>
+<div class="note">主界面为 R1 即时生效区：app 级全局 QSS 已覆盖表格（表头/斑马纹/悬停/选中左侧主色条）、输入框 focus 描边、按钮四态。注意选中行的 <b>左侧主色指示条 + 淡主色底</b>——比旧版纯灰选中态层次清晰得多。</div>
+
+<!-- ══════════ ④ 条目详情 ══════════ -->
+<h2 class="sec">④ 条目详情对话框（含 TOTP 倒计时）</h2>
+<div class="pair">
+  <div class="shot"><span class="tag l">浅色</span>
+    <div class="screen light"><div class="dlg-wrap"><div class="dlg">
+      <div class="h">条目详情 — 招商银行</div>
+      <div class="b">
+        <div class="frow"><label>网站 / 应用</label><div class="in">招商银行</div></div>
+        <div class="frow"><label>用户名</label><div class="in">ren01</div></div>
+        <div class="frow"><label>密码</label><div class="in">••••••••••&nbsp;&nbsp;<u>显示</u> · <u>复制</u></div></div>
+        <div class="frow"><label>两步验证码（28s 后刷新）</label>
+          <div class="in mono" style="font-size:16px;letter-spacing:4px;text-align:center">703 122</div>
+          <div class="meter" style="width:100%;margin-top:5px"><i class="g" style="width:62%"></i></div>
+        </div>
+        <div class="kv"><span>密码强度</span><span class="ok">强 · 88/100</span></div>
+        <div class="kv"><span>上次更新</span><span>32 天前</span></div>
+        <div class="kv"><span>到期状态</span><span class="ok">✓ 健康使用中</span></div>
+      </div>
+      <div class="f"><button class="btn ghost-l">编辑</button><button class="btn danger-l">删除</button></div>
+    </div></div></div>
+  </div>
+  <div class="shot"><span class="tag d">深色</span>
+    <div class="screen dark"><div class="dlg-wrap"><div class="dlg">
+      <div class="h">条目详情 — 招商银行</div>
+      <div class="b">
+        <div class="frow"><label>网站 / 应用</label><div class="in">招商银行</div></div>
+        <div class="frow"><label>用户名</label><div class="in">ren01</div></div>
+        <div class="frow"><label>密码</label><div class="in">••••••••••&nbsp;&nbsp;<u>显示</u> · <u>复制</u></div></div>
+        <div class="frow"><label>两步验证码（28s 后刷新）</label>
+          <div class="in mono" style="font-size:16px;letter-spacing:4px;text-align:center">703 122</div>
+          <div class="meter" style="width:100%;margin-top:5px"><i class="g" style="width:62%"></i></div>
+        </div>
+        <div class="kv"><span>密码强度</span><span class="ok">强 · 88/100</span></div>
+        <div class="kv"><span>上次更新</span><span>32 天前</span></div>
+        <div class="kv"><span>到期状态</span><span class="ok">✓ 健康使用中</span></div>
+      </div>
+      <div class="f"><button class="btn ghost-d">编辑</button><button class="btn danger-d">删除</button></div>
+    </div></div></div>
+  </div>
+</div>
+<div class="note">TOTP 验证码将启用 mono 字族 + tabular 数字（等宽不跳动）；验证码下方进度条为 accent 令牌色。危险按钮（删除）按下时先变 soft 底红字再实心——两级确认视觉。</div>
+
+<!-- ══════════ ⑤ 健康报告 ══════════ -->
+<h2 class="sec">⑤ 健康报告（统计卡片 + 超龄提醒）</h2>
+<div class="pair">
+  <div class="shot"><span class="tag l">浅色</span>
+    <div class="screen light"><div class="dlg-wrap"><div class="dlg" style="width:340px">
+      <div class="h">🏥 密码健康报告</div>
+      <div class="b">
+        <div class="statgrid">
+          <div class="stat"><div class="n">78</div><div class="l">健康分</div></div>
+          <div class="stat"><div class="n" style="color:#1e7a46">14</div><div class="l">强密码</div></div>
+          <div class="stat"><div class="n" style="color:#c2352f">3</div><div class="l">弱密码</div></div>
+          <div class="stat"><div class="n" style="color:#b45309">2</div><div class="l">超龄</div></div>
+          <div class="stat"><div class="n">11</div><div class="l">已开 2FA</div></div>
+          <div class="stat"><div class="n">24</div><div class="l">总条目</div></div>
+        </div>
+        <div style="font-size:11px;font-weight:700;margin-bottom:4px">⏳ 超龄密码（建议更换）</div>
+        <div class="logline"><span class="t2">128 天</span><span>微博 — @ren</span><span class="dg">弱 34</span></div>
+        <div class="logline"><span class="t2">97 天</span><span>某论坛 — old_acc</span><span class="w2">中 58</span></div>
+      </div>
+      <div class="f"><button class="btn primary-l">知道了</button></div>
+    </div></div></div>
+  </div>
+  <div class="shot"><span class="tag d">深色</span>
+    <div class="screen dark"><div class="dlg-wrap"><div class="dlg" style="width:340px">
+      <div class="h">🏥 密码健康报告</div>
+      <div class="b">
+        <div class="statgrid">
+          <div class="stat"><div class="n">78</div><div class="l">健康分</div></div>
+          <div class="stat"><div class="n" style="color:#48b873">14</div><div class="l">强密码</div></div>
+          <div class="stat"><div class="n" style="color:#e06058">3</div><div class="l">弱密码</div></div>
+          <div class="stat"><div class="n" style="color:#e09a3e">2</div><div class="l">超龄</div></div>
+          <div class="stat"><div class="n">11</div><div class="l">已开 2FA</div></div>
+          <div class="stat"><div class="n">24</div><div class="l">总条目</div></div>
+        </div>
+        <div style="font-size:11px;font-weight:700;margin-bottom:4px">⏳ 超龄密码（建议更换）</div>
+        <div class="logline"><span class="t2">128 天</span><span>微博 — @ren</span><span class="dg">弱 34</span></div>
+        <div class="logline"><span class="t2">97 天</span><span>某论坛 — old_acc</span><span class="w2">中 58</span></div>
+      </div>
+      <div class="f"><button class="btn primary-d">知道了</button></div>
+    </div></div></div>
+  </div>
+</div>
+<div class="note">统计卡片将改用「soft 背景 + 状态色数字」令牌组合（现状硬编码 10 色）；数字用字号阶梯 xl。R2 迁移 health_dialog 14 处硬编码。</div>
+
+<!-- ══════════ ⑥ 生成器 ══════════ -->
+<h2 class="sec">⑥ 生成器（历史回选 · 掩码显示）</h2>
+<div class="pair">
+  <div class="shot"><span class="tag l">浅色</span>
+    <div class="screen light"><div class="dlg-wrap"><div class="dlg">
+      <div class="h">🔐 生成强密码</div>
+      <div class="b">
+        <div class="frow"><label>预览（点击可见明文）</label><div class="in mono">K7#mQ$v2RpXw9zLd</div></div>
+        <div class="frow"><label>长度 16</label>
+          <div style="height:5px;border-radius:3px;background:#c9d1dc;position:relative;margin:8px 0">
+            <div style="position:absolute;left:22%;top:-6px;width:16px;height:16px;border-radius:8px;background:#1e7a46"></div>
+            <div style="position:absolute;left:0;top:0;width:22%;height:5px;border-radius:3px;background:#e2f1e8"></div>
+          </div>
+        </div>
+        <div style="font-size:11px;color:#778392;margin-bottom:4px">☑ 大写 ☑ 小写 ☑ 数字 ☑ 符号 ☑ 排除易混淆 (0O1lI)</div>
+        <div class="frow"><label>本次生成历史</label>
+          <div class="in" style="display:flex;justify-content:space-between"><span>K7••••••••••••Ld [强]</span><span>▾</span></div>
+        </div>
+      </div>
+      <div class="f"><button class="btn ghost-l">🔄 换一个</button><button class="btn primary-l">使用此密码</button></div>
+    </div></div></div>
+  </div>
+  <div class="shot"><span class="tag d">深色</span>
+    <div class="screen dark"><div class="dlg-wrap"><div class="dlg">
+      <div class="h">🔐 生成强密码</div>
+      <div class="b">
+        <div class="frow"><label>预览</label><div class="in mono">K7#mQ$v2RpXw9zLd</div></div>
+        <div class="frow"><label>长度 16</label>
+          <div style="height:5px;border-radius:3px;background:#3a4150;position:relative;margin:8px 0">
+            <div style="position:absolute;left:22%;top:-6px;width:16px;height:16px;border-radius:8px;background:#3aa564"></div>
+            <div style="position:absolute;left:0;top:0;width:22%;height:5px;border-radius:3px;background:#1e3328"></div>
+          </div>
+        </div>
+        <div style="font-size:11px;color:#8b95a3;margin-bottom:4px">☑ 大写 ☑ 小写 ☑ 数字 ☑ 符号 ☑ 排除易混淆 (0O1lI)</div>
+        <div class="frow"><label>本次生成历史</label>
+          <div class="in" style="display:flex;justify-content:space-between"><span>K7••••••••••••Ld [强]</span><span>▾</span></div>
+        </div>
+      </div>
+      <div class="f"><button class="btn ghost-d">🔄 换一个</button><button class="btn primary-d">使用此密码</button></div>
+    </div></div></div>
+  </div>
+</div>
+<div class="note">生成器历史下拉（上轮功能）将获得 SDS 化：掩码条目 + 强度 pill 标签（soft 背景），滑杆轨道用 accent-soft/sub-page 令牌。</div>
+
+<!-- ══════════ ⑦ 锁屏遮罩 ══════════ -->
+<h2 class="sec">⑦ 锁屏遮罩（Ctrl+L）</h2>
+<div class="pair">
+  <div class="shot"><span class="tag l">浅色底 + 深遮罩（两主题遮罩统一深色——锁屏场景遮的就是内容）</span>
+    <div class="screen light" style="height:230px;position:relative">
+      <div style="padding:10px 14px;font-size:11px;color:#778392">(被遮住的库内容…)</div>
+      <div class="lockdemo"><div class="lockmask">
+        <div style="font-size:22px">🔒</div>
+        <div style="font-weight:700;margin:6px 0 2px">已锁定</div>
+        <div style="font-size:11px;opacity:.75;margin-bottom:12px">当前用户：ren</div>
+        <div style="width:250px;text-align:left">
+          <input class="search" style="width:100%;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22);color:#e6f0ea" value="输入主密码解锁">
+          <button class="btn" style="margin-top:8px;width:100%;background:#3aa564;color:#08130c">解锁</button>
+          <div style="font-size:10px;color:#e06058;margin-top:6px">主密码错误，剩余尝试次数：3</div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+  <div class="shot"><span class="tag d">深色</span>
+    <div class="screen dark" style="height:230px;position:relative">
+      <div style="padding:10px 14px;font-size:11px;color:#8b95a3">(被遮住的库内容…)</div>
+      <div class="lockdemo"><div class="lockmask">
+        <div style="font-size:22px">🔒</div>
+        <div style="font-weight:700;margin:6px 0 2px">已锁定</div>
+        <div style="font-size:11px;opacity:.75;margin-bottom:12px">当前用户：ren</div>
+        <div style="width:250px;text-align:left">
+          <input class="search" style="width:100%;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.2);color:#e6f0ea" value="输入主密码解锁">
+          <button class="btn" style="margin-top:8px;width:100%;background:#3aa564;color:#08130c">解锁</button>
+          <div style="font-size:10px;color:#e06058;margin-top:6px">主密码错误，剩余尝试次数：3</div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</div>
+<div class="note">锁屏面板将令牌化：遮罩底统一深色 + 面板边框 border.strong + 错误提示 status.danger；「剩余次数」用 danger-soft pill。</div>
+
+<div class="sub" style="margin-top:26px">
+  <b>R1 已生效</b>：主界面全局样式、浅色主题修复、即时切换。<br>
+  <b>R2（下轮）</b>：登录/详情/健康/统计/安全日志/CSV 警告/生成器 7 个对话框的 106 处硬编码全部迁令牌 → 与本页原型逐屏一致 → 发版 v1.7.0「设计系统」。
+  看完如有想调整的细节（比如 accent 再深一点、表格密度、圆角大小），直接说，令牌改一行全局生效。
+</div>
+</body>
+</html>

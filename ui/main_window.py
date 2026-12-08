@@ -1,17 +1,21 @@
 import os
 
-from PySide6.QtCore import QEvent, QObject, QSettings, QTimer
+from PySide6.QtCore import QEvent, QObject, QSettings, Qt, QTimer
 from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import (
     QApplication,
     QGraphicsOpacityEffect,
+    QHBoxLayout,
+    QLabel,
     QMainWindow,
     QMessageBox,
+    QPushButton,
     QSystemTrayIcon,
     QVBoxLayout,
     QWidget,
 )
 
+from utils import design_tokens
 from utils.clipboard_guard import ClipboardGuard
 from utils.csv_export import export_to_csv_file
 from utils.data_manager import DataManager
@@ -23,9 +27,10 @@ from utils.session_guard import SessionGuard
 from utils.styles import StyleManager, ThemeManager
 from utils.tray_policy import read_minimize_setting, should_minimize_to_tray
 
+from .components.detail_panel import DetailPanelWidget
+from .components.entry_list import EntryListWidget
 from .components.lock_overlay import LockOverlayWidget
 from .components.menu_manager import MenuManager
-from .components.password_table import PasswordTableWidget
 from .components.system_tray import SystemTray
 from .components.toolbar import ToolbarWidget
 from .csv_warning_dialog import CsvWarningDialog
@@ -60,7 +65,8 @@ class MainWindow(QMainWindow):
 
         # 创建UI组件
         self.toolbar = ToolbarWidget()
-        self.password_table = PasswordTableWidget()
+        self.entry_list = EntryListWidget()
+        self.detail_panel = DetailPanelWidget()
         self.menu_manager = MenuManager(self)
 
         # 应用设置（一次创建，剪贴板/自动锁定共用）
@@ -174,26 +180,94 @@ class MainWindow(QMainWindow):
         # 设置窗口图标
         IconManager.set_window_icon(self)
 
-        self.resize(900, 650)
+        self.resize(1080, 680)
         self.center_window()
 
-        # 中央部件
+        # 中央部件：SDS 工作台三栏（图标轨 | 列表 | 常驻详情）
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
 
-        layout = QVBoxLayout(central_widget)
-        layout.setSpacing(0)
-        layout.setContentsMargins(20, 0, 20, 20)
+        root = QHBoxLayout(central_widget)
+        root.setSpacing(0)
+        root.setContentsMargins(0, 0, 0, 0)
 
-        # 添加组件
-        layout.addWidget(self.toolbar)
-        layout.addWidget(self.password_table)
+        # 左：图标导航轨（56px）
+        root.addWidget(self._build_icon_rail())
+
+        # 中：工具栏（搜索/分类/新增）+ 条目列表
+        center = QVBoxLayout()
+        center.setSpacing(0)
+        center.setContentsMargins(0, 0, 0, 0)
+        center.addWidget(self.toolbar)
+        center.addWidget(self.entry_list)
+        root.addLayout(center, stretch=5)
+
+        # 右：常驻详情面板
+        root.addWidget(self.detail_panel, stretch=2)
 
         # 状态栏
         self.setup_status_bar()
 
         # 锁屏遮罩（中央部件建好后挂载，覆盖其上）
         self._setup_lock_overlay()
+
+    def _build_icon_rail(self) -> QWidget:
+        """左侧图标导航轨：logo + 条目/健康/日志（SDS 单色图标）"""
+        rail = QWidget()
+        rail.setFixedWidth(56)
+        rail.setStyleSheet(
+            f"background:{design_tokens.tokens(ThemeManager.current())['bg.surface']};"
+            f'border-right:1px solid {design_tokens.tokens(ThemeManager.current())["border.subtle"]};')
+        v = QVBoxLayout(rail)
+        v.setContentsMargins(8, 12, 8, 12)
+        v.setSpacing(6)
+
+        logo = QLabel('S')
+        logo.setFixedSize(34, 34)
+        logo.setAlignment(Qt.AlignCenter)
+        pack = design_tokens.tokens(ThemeManager.current())
+        logo.setStyleSheet(
+            f"background:{pack['accent.base']}; color:{pack['accent.on']};"
+            'border-radius:9px; font-weight:800; font-size:15px;')
+        v.addWidget(logo, alignment=Qt.AlignHCenter)
+        v.addSpacing(10)
+
+        from ui.icons import icon_svg
+        fg = pack['text.secondary']
+        entries = [
+            ('条目', 'list', True),
+            ('健康', 'pulse', False),
+            ('日志', 'clock', False),
+        ]
+        self._rail_buttons = []
+        for tip, icon_name, _on in entries:
+            b = QPushButton()
+            b.setToolTip(tip)
+            b.setFixedSize(36, 36)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setStyleSheet(
+                'QPushButton { border:none; border-radius:9px; background:transparent; }'
+                f'QPushButton:hover {{ background:{pack["accent.soft"]}; }}')
+            from PySide6.QtCore import QByteArray
+            from PySide6.QtGui import QIcon, QPixmap
+            from PySide6.QtSvg import QSvgRenderer
+            renderer = QSvgRenderer(QByteArray(icon_svg(icon_name, fg).encode('utf-8')))
+            pm = QPixmap(18, 18)
+            pm.fill(Qt.transparent)
+            renderer.render(pm)
+            b.setIcon(QIcon(pm))
+            v.addWidget(b, alignment=Qt.AlignHCenter)
+            self._rail_buttons.append((b, tip, icon_name))
+
+        # 动作接线：健康/日志复用既有对话框入口
+        for b, tip, _n in self._rail_buttons:
+            if tip == '健康':
+                b.clicked.connect(self.show_health_report)
+            elif tip == '日志':
+                b.clicked.connect(self.show_security_log)
+
+        v.addStretch(1)
+        return rail
 
     def set_window_icon(self):
         """设置窗口图标"""
@@ -229,16 +303,24 @@ class MainWindow(QMainWindow):
     def connect_signals(self):
         """连接信号"""
         # 工具栏信号
-        self.toolbar.search_changed.connect(self.filter_passwords)
+        self.toolbar.search_changed.connect(self.entry_list.set_filter)
+        self.toolbar.search_changed.connect(lambda _t: self.detail_panel.show_empty())
         self.toolbar.category_changed.connect(self.filter_passwords_by_category)
         self.toolbar.add_clicked.connect(self.password_handler.add_password)
         self.toolbar.refresh_clicked.connect(self.load_passwords)
 
-        # 表格信号
-        self.password_table.password_copied.connect(self.show_status_message)
-        self.password_table.password_edit_requested.connect(self.password_handler.edit_password)
-        self.password_table.entry_detail_requested.connect(self.show_entry_detail)
-        self.password_table.password_delete_requested.connect(self.password_handler.delete_password)
+        # 列表信号（契约与旧表格一致）
+        self.entry_list.password_copied.connect(self.show_status_message)
+        self.entry_list.password_edit_requested.connect(self.password_handler.edit_password)
+        self.entry_list.entry_detail_requested.connect(self.show_entry_detail)
+        self.entry_list.password_delete_requested.connect(self.password_handler.delete_password)
+        self.entry_list.entry_selected.connect(self.detail_panel.show_entry)
+
+        # 详情面板信号（密码复制走同一防护钩子）
+        self.detail_panel.clipboard_password_copied.connect(self.on_password_copied)
+        self.detail_panel.status_message.connect(self.show_status_message)
+        self.detail_panel.password_edit_requested.connect(self.password_handler.edit_password)
+        self.detail_panel.password_delete_requested.connect(self.password_handler.delete_password)
 
         # 菜单信号
         self.menu_manager.add_password_requested.connect(self.password_handler.add_password)
@@ -254,7 +336,7 @@ class MainWindow(QMainWindow):
         self.menu_manager.stats_requested.connect(self.show_stats)
         self.menu_manager.seclog_requested.connect(self.show_security_log)
         QTimer.singleShot(500, self.startup_clipboard_check)
-        self.password_table.clipboard_password_copied.connect(self.on_password_copied)
+
         self.menu_manager.clipboard_clear_changed.connect(self.on_clipboard_clear_setting)
         self.menu_manager.tray_minimize_changed.connect(self.on_tray_minimize_setting)
         self.menu_manager.theme_changed.connect(self.on_theme_changed)
@@ -264,13 +346,43 @@ class MainWindow(QMainWindow):
         self.password_handler.status_message.connect(self.show_status_message)
 
     def apply_styles(self):
-        """应用样式"""
+        """应用样式（含三栏结构的主题化重渲染）"""
         self.setStyleSheet(StyleManager.get_main_window_style())
+        self._refresh_icon_rail()
+        self.entry_list.refilter()   # 行内令牌色随主题重绘
+        current = self.entry_list.current_entry()
+        if current is not None:
+            self.detail_panel.show_entry(current)
+        else:
+            self.detail_panel.show_empty()
+
+    def _refresh_icon_rail(self):
+        """图标轨换装：底色/描边/图标色重渲染（SDS 令牌）"""
+        if not hasattr(self, '_rail_buttons'):
+            return   # setup_ui 之前调用（构造早期）安全跳过
+        pack = design_tokens.tokens(ThemeManager.current())
+        rail = self._rail_buttons[0][0].parentWidget()
+        rail.setStyleSheet(
+            f"background:{pack['bg.surface']};"
+            f'border-right:1px solid {pack["border.subtle"]};')
+        from PySide6.QtCore import QByteArray
+        from PySide6.QtGui import QIcon, QPixmap
+        from PySide6.QtSvg import QSvgRenderer
+
+        from ui.icons import icon_svg
+        for b, _tip, icon_name in self._rail_buttons:
+            renderer = QSvgRenderer(
+                QByteArray(icon_svg(icon_name, pack['text.secondary']).encode('utf-8')))
+            pm = QPixmap(18, 18)
+            pm.fill(Qt.transparent)
+            renderer.render(pm)
+            b.setIcon(QIcon(pm))
 
     def load_passwords(self):
         """加载密码列表"""
         self.passwords = self.data_manager.get_user_passwords()
-        self.password_table.update_data(self.passwords)
+        self.entry_list.update_data(self.passwords)
+        self.detail_panel.show_empty()
         self.statusBar().showMessage(f'共 {len(self.passwords)} 条密码记录')
 
         # 更新分类列表
@@ -304,7 +416,8 @@ class MainWindow(QMainWindow):
                     search_text in pwd.get('category', '').lower())
             ]
 
-        self.password_table.update_data(filtered_passwords)
+        self.entry_list.update_data(filtered_passwords)
+        self.detail_panel.show_empty()
         self.statusBar().showMessage(f'显示 {len(filtered_passwords)} 条记录')
 
     def filter_passwords_by_category(self, category):
