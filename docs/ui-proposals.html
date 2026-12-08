@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>SecretBook 界面风格提案 · 4 套原型</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Microsoft YaHei','Segoe UI',sans-serif; }
+  body { background:#e8eaed; padding:24px; }
+  h1 { font-size:22px; color:#1a1a2e; margin-bottom:4px; }
+  .sub { color:#666; font-size:13px; margin-bottom:24px; }
+  .row { display:flex; gap:20px; flex-wrap:wrap; margin-bottom:36px; }
+  .proposal { flex:1; min-width:560px; background:#fff; border-radius:12px; padding:18px;
+              box-shadow:0 2px 12px rgba(0,0,0,.08); }
+  .pname { font-size:16px; font-weight:700; margin-bottom:2px; }
+  .pdesc { font-size:12px; color:#777; margin-bottom:12px; }
+  .pair { display:flex; gap:14px; }
+  .mock { flex:1.6; border-radius:10px; overflow:hidden; border:1px solid rgba(0,0,0,.12); font-size:11px; }
+  .swatches { flex:1; display:flex; flex-direction:column; gap:10px; }
+  .swatchbox { border-radius:8px; padding:10px; font-size:11px; border:1px solid rgba(0,0,0,.1); }
+  .chip { display:inline-block; width:26px; height:26px; border-radius:6px; margin:2px; vertical-align:middle; }
+  .samples { margin-top:10px; }
+
+  /* ====== 通用 mock 骨架 ====== */
+  .titlebar { padding:8px 14px; font-weight:600; display:flex; align-items:center; gap:8px; }
+  .toolbar { padding:8px 12px; display:flex; gap:8px; align-items:center; }
+  .search { flex:1; padding:6px 10px; border-radius:7px; font-size:11px; outline:none; border:1.5px solid transparent; }
+  .btn { padding:6px 14px; border-radius:7px; font-size:11px; border:none; cursor:pointer; }
+  .btn.ghost { background:transparent; border:1.5px solid; }
+  .sidebar { width:110px; padding:10px 8px; font-size:11px; }
+  .sideitem { padding:6px 10px; border-radius:6px; margin-bottom:2px; }
+  .content { flex:1; padding:10px 12px; }
+  table { width:100%; border-collapse:collapse; font-size:11px; }
+  th { text-align:left; padding:6px 8px; font-weight:600; }
+  td { padding:6px 8px; }
+  tr.mid td { border-top:1px solid rgba(128,128,128,.15); }
+  .statusbar { padding:5px 12px; font-size:10px; display:flex; justify-content:space-between; }
+  .layout { display:flex; height:210px; }
+  .badge { display:inline-block; padding:1px 7px; border-radius:9px; font-size:10px; }
+  .input-demo { padding:6px 10px; border-radius:7px; font-size:11px; margin-bottom:6px; }
+  .input-demo.focus { outline:2px solid; outline-offset:-1px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+
+  /* ════════ A 墨绿专业 ════════ */
+  .A-light { background:#f4f7f5; color:#1c2b23; }
+  .A-light .titlebar { background:#ffffff; border-bottom:1px solid #e3eae5; color:#14352a; }
+  .A-light .toolbar { background:#ffffff; border-bottom:1px solid #eef2ef; }
+  .A-light .search { background:#f0f4f1; border-color:#dfe8e2; color:#1c2b23; }
+  .A-light .search:focus { border-color:#1e7a46; background:#fff; }
+  .A-light .btn.pri { background:#1e7a46; color:#fff; }
+  .A-light .sidebar { background:#edf2ee; color:#3d5548; }
+  .A-light .sideitem.on { background:#ddece2; color:#14352a; font-weight:600; }
+  .A-light th { color:#5d7266; border-bottom:1.5px solid #dfe8e2; }
+  .A-light .statusbar { background:#ffffff; border-top:1px solid #eef2ef; color:#7a8b80; }
+  .A-light .input-demo { background:#fff; border:1.5px solid #dfe8e2; color:#1c2b23; }
+  .A-light .input-demo.focus { border-color:#1e7a46; }
+  .A-dark { background:#101613; color:#d6e2da; }
+  .A-dark .titlebar { background:#161d19; border-bottom:1px solid #22302a; color:#e6f0ea; }
+  .A-dark .toolbar { background:#161d19; border-bottom:1px solid #1e2a24; }
+  .A-dark .search { background:#1c2621; border-color:#2b3a32; color:#d6e2da; }
+  .A-dark .search:focus { border-color:#3aa564; background:#1e2923; }
+  .A-dark .btn.pri { background:#3aa564; color:#08130c; }
+  .A-dark .sidebar { background:#131a16; color:#8fa89a; }
+  .A-dark .sideitem.on { background:#1e3328; color:#dff0e6; font-weight:600; }
+  .A-dark th { color:#7d948a; border-bottom:1.5px solid #24322b; }
+  .A-dark .statusbar { background:#161d19; border-top:1px solid #1e2a24; color:#7d948a; }
+  .A-dark .input-demo { background:#1c2621; border:1.5px solid #2b3a32; color:#d6e2da; }
+  .A-dark .input-demo.focus { border-color:#3aa564; }
+
+  /* ════════ B 石墨蓝 ════════ */
+  .B-light { background:#ffffff; color:#111827; }
+  .B-light .titlebar { background:#ffffff; border-bottom:1px solid #e5e7eb; color:#111827; }
+  .B-light .toolbar { background:#fafafa; border-bottom:1px solid #e5e7eb; }
+  .B-light .search { background:#fff; border-color:#d1d5db; color:#111827; }
+  .B-light .search:focus { border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.15); }
+  .B-light .btn.pri { background:#2563eb; color:#fff; }
+  .B-light .sidebar { background:#f8fafc; color:#475569; }
+  .B-light .sideitem.on { background:#dbeafe; color:#1d4ed8; font-weight:600; }
+  .B-light th { color:#64748b; border-bottom:1.5px solid #e5e7eb; }
+  .B-light .statusbar { background:#fafafa; border-top:1px solid #e5e7eb; color:#94a3b8; }
+  .B-light .input-demo { background:#fff; border:1.5px solid #d1d5db; color:#111827; }
+  .B-light .input-demo.focus { border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.15); }
+  .B-dark { background:#0f1117; color:#d3d7de; }
+  .B-dark .titlebar { background:#14161d; border-bottom:1px solid #23262f; color:#e5e8ee; }
+  .B-dark .toolbar { background:#14161d; border-bottom:1px solid #1d2029; }
+  .B-dark .search { background:#1a1d25; border-color:#2b2f3a; color:#d3d7de; }
+  .B-dark .search:focus { border-color:#3b82f6; box-shadow:0 0 0 3px rgba(59,130,246,.2); }
+  .B-dark .btn.pri { background:#3b82f6; color:#fff; }
+  .B-dark .sidebar { background:#111318; color:#8b93a3; }
+  .B-dark .sideitem.on { background:#1c2940; color:#93c5fd; font-weight:600; }
+  .B-dark th { color:#7c8494; border-bottom:1.5px solid #23262f; }
+  .B-dark .statusbar { background:#14161d; border-top:1px solid #1d2029; color:#7c8494; }
+  .B-dark .input-demo { background:#1a1d25; border:1.5px solid #2b2f3a; color:#d3d7de; }
+  .B-dark .input-demo.focus { border-color:#3b82f6; box-shadow:0 0 0 3px rgba(59,130,246,.2); }
+
+  /* ════════ C 暗夜紫 ════════ */
+  .C-dark { background:#131019; color:#ddd6ee; }
+  .C-dark .titlebar { background:#191424; border-bottom:1px solid #2a2338; color:#ece7f8; }
+  .C-dark .toolbar { background:#191424; border-bottom:1px solid #241e31; }
+  .C-dark .search { background:#1e1829; border-color:#302845; color:#ddd6ee; }
+  .C-dark .search:focus { border-color:#8b5cf6; box-shadow:0 0 0 3px rgba(139,92,246,.2); }
+  .C-dark .btn.pri { background:#8b5cf6; color:#fff; }
+  .C-dark .sidebar { background:#171221; color:#9c8fc0; }
+  .C-dark .sideitem.on { background:#281e40; color:#c4b5fd; font-weight:600; }
+  .C-dark th { color:#8d80ad; border-bottom:1.5px solid #2a2338; }
+  .C-dark .statusbar { background:#191424; border-top:1px solid #241e31; color:#8d80ad; }
+  .C-dark .input-demo { background:#1e1829; border:1.5px solid #302845; color:#ddd6ee; }
+  .C-dark .input-demo.focus { border-color:#8b5cf6; box-shadow:0 0 0 3px rgba(139,92,246,.2); }
+  .C-light { background:#faf9fc; color:#2a2438; }
+  .C-light .titlebar { background:#ffffff; border-bottom:1px solid #ece8f4; color:#2a2438; }
+  .C-light .toolbar { background:#ffffff; border-bottom:1px solid #f0edf6; }
+  .C-light .search { background:#fff; border-color:#ddd6ea; color:#2a2438; }
+  .C-light .search:focus { border-color:#7c3aed; box-shadow:0 0 0 3px rgba(124,58,237,.13); }
+  .C-light .btn.pri { background:#7c3aed; color:#fff; }
+  .C-light .sidebar { background:#f4f1fa; color:#5f5578; }
+  .C-light .sideitem.on { background:#ede5fd; color:#6d28d9; font-weight:600; }
+  .C-light th { color:#7a6f92; border-bottom:1.5px solid #ece8f4; }
+  .C-light .statusbar { background:#ffffff; border-top:1px solid #f0edf6; color:#9a8fb5; }
+  .C-light .input-demo { background:#fff; border:1.5px solid #ddd6ea; color:#2a2438; }
+  .C-light .input-demo.focus { border-color:#7c3aed; box-shadow:0 0 0 3px rgba(124,58,237,.13); }
+
+  /* ════════ D 暖砂极简 ════════ */
+  .D-light { background:#faf9f7; color:#3b3630; }
+  .D-light .titlebar { background:#ffffff; border-bottom:1px solid #eee9e2; color:#3b3630; }
+  .D-light .toolbar { background:#ffffff; border-bottom:1px solid #f0ebe4; }
+  .D-light .search { background:#f5f2ee; border-color:#e5ded4; color:#3b3630; }
+  .D-light .search:focus { border-color:#b45309; background:#fff; }
+  .D-light .btn.pri { background:#b45309; color:#fff; }
+  .D-light .sidebar { background:#f4f1ec; color:#7a6f61; }
+  .D-light .sideitem.on { background:#f0e4d2; color:#92400e; font-weight:600; }
+  .D-light th { color:#8d8272; border-bottom:1.5px solid #eee9e2; }
+  .D-light .statusbar { background:#ffffff; border-top:1px solid #f0ebe4; color:#a89e8e; }
+  .D-light .input-demo { background:#fff; border:1.5px solid #e5ded4; color:#3b3630; }
+  .D-light .input-demo.focus { border-color:#b45309; }
+  .D-dark { background:#191613; color:#e2ddd4; }
+  .D-dark .titlebar { background:#201c17; border-bottom:1px solid #2e2820; color:#efeae1; }
+  .D-dark .toolbar { background:#201c17; border-bottom:1px solid #282219; }
+  .D-dark .search { background:#262019; border-color:#383026; color:#e2ddd4; }
+  .D-dark .search:focus { border-color:#d97706; background:#2a231b; }
+  .D-dark .btn.pri { background:#d97706; color:#1a1206; }
+  .D-dark .sidebar { background:#1d1915; color:#9a8f80; }
+  .D-dark .sideitem.on { background:#33291c; color:#fcd34d; font-weight:600; }
+  .D-dark th { color:#8d8478; border-bottom:1.5px solid #2e2820; }
+  .D-dark .statusbar { background:#201c17; border-top:1px solid #282219; color:#8d8478; }
+  .D-dark .input-demo { background:#262019; border:1.5px solid #383026; color:#e2ddd4; }
+  .D-dark .input-demo.focus { border-color:#d97706; }
+
+  .danger { color:#dc2626; font-weight:600; }
+  .warn { color:#d97706; font-weight:600; }
+  .ok { color:#16a34a; font-weight:600; }
+  .totp { font-variant-numeric:tabular-nums; letter-spacing:2px; }
+</style>
+</head>
+<body>
+<h1>SecretBook 界面风格提案 · 4 套原型</h1>
+<div class="sub">每套均为「浅色 + 深色」成对呈现：左侧主界面 mock（真实布局），右侧色板与组件样本。挑一套（或说"A 的深色 + B 的浅色"这样混搭也行），我按选定风格对整个应用做 QSS 深度实施。</div>
+
+<!-- ════════ A ════════ -->
+<div class="row"><div class="proposal">
+  <div class="pname" style="color:#1e7a46">A · 墨绿专业（安全品牌延续）</div>
+  <div class="pdesc">低饱和墨绿系——沉稳可信，密码管理器气质最搭。浅色纸感白、深色墨林绿。</div>
+  <div class="pair">
+    <div class="mock A-light">
+      <div class="titlebar">🔐 密码本 — ren</div>
+      <div class="toolbar"><input class="search" value="🔍 搜索网站 / 用户名 / 备注…"><button class="btn pri">＋ 新增</button></div>
+      <div class="layout">
+        <div class="sidebar">
+          <div class="sideitem on">全部 (24)</div>
+          <div class="sideitem">社交 (6)</div>
+          <div class="sideitem">邮箱 (4)</div>
+          <div class="sideitem">金融 (5)</div>
+          <div class="sideitem">工作 (9)</div>
+        </div>
+        <div class="content"><table>
+          <tr><th>网站/应用</th><th>用户名</th><th>强度</th><th>到期</th></tr>
+          <tr><td>GitHub</td><td>kyrenbo</td><td class="ok">强 92</td><td>✓</td></tr>
+          <tr class="mid"><td>QQ 邮箱</td><td>ren@qq</td><td class="warn">中 61</td><td class="warn">⚠ 12 天</td></tr>
+          <tr class="mid"><td>招商银行</td><td>ren01</td><td class="ok">强 88</td><td>✓</td></tr>
+          <tr class="mid"><td>微博</td><td>@ren</td><td class="danger">弱 34</td><td class="danger">⚠ 已超期</td></tr>
+        </table></div>
+      </div>
+      <div class="statusbar"><span>24 条 · 平均强度 78</span><span>🔒 已加密</span></div>
+    </div>
+    <div class="mock A-dark">
+      <div class="titlebar">🔐 密码本 — ren</div>
+      <div class="toolbar"><input class="search" value="🔍 搜索…"><button class="btn pri">＋ 新增</button></div>
+      <div class="layout">
+        <div class="sidebar">
+          <div class="sideitem on">全部 (24)</div>
+          <div class="sideitem">社交 (6)</div>
+          <div class="sideitem">邮箱 (4)</div>
+          <div class="sideitem">金融 (5)</div>
+        </div>
+        <div class="content"><table>
+          <tr><th>网站/应用</th><th>用户名</th><th>2FA</th><th>强度</th></tr>
+          <tr><td>GitHub</td><td>kyrenbo</td><td class="totp">482 915</td><td class="ok">92</td></tr>
+          <tr class="mid"><td>QQ 邮箱</td><td>ren@qq</td><td>—</td><td class="warn">61</td></tr>
+          <tr class="mid"><td>招商银行</td><td>ren01</td><td class="totp">703 122</td><td class="ok">88</td></tr>
+        </table></div>
+      </div>
+      <div class="statusbar"><span>24 条</span><span>🔒 已加密</span></div>
+    </div>
+  </div>
+  <div class="samples A-light input-demo">浅色输入框（focus 态：主色描边）— 示例文本</div>
+  <div class="samples A-dark input-demo">深色输入框（focus 态：主色描边）— 示例文本</div>
+  <div class="chips">
+    <span class="chip" style="background:#1e7a46"></span><span style="font-size:11px">浅主色 #1e7a46</span>
+    <span class="chip" style="background:#3aa564"></span><span style="font-size:11px">深主色 #3aa564</span>
+    <span class="chip" style="background:#f4f7f5;border:1px solid #ddd"></span><span style="font-size:11px">浅底</span>
+    <span class="chip" style="background:#101613;border:1px solid #333"></span><span style="font-size:11px">深底</span>
+  </div>
+</div></div>
+
+<!-- ════════ B ════════ -->
+<div class="row"><div class="proposal">
+  <div class="pname" style="color:#2563eb">B · 石墨蓝（专业工具风）</div>
+  <div class="pdesc">纯白/石墨底 + 克制蓝 accent，VSCode / Linear 同族——工具感强，久看不腻。</div>
+  <div class="pair">
+    <div class="mock B-light">
+      <div class="titlebar">🔐 密码本 — ren</div>
+      <div class="toolbar"><input class="search" value="🔍 搜索…"><button class="btn pri">＋ 新增</button></div>
+      <div class="layout">
+        <div class="sidebar">
+          <div class="sideitem on">全部 (24)</div>
+          <div class="sideitem">社交 (6)</div>
+          <div class="sideitem">邮箱 (4)</div>
+          <div class="sideitem">金融 (5)</div>
+          <div class="sideitem">工作 (9)</div>
+        </div>
+        <div class="content"><table>
+          <tr><th>网站/应用</th><th>用户名</th><th>强度</th><th>到期</th></tr>
+          <tr><td>GitHub</td><td>kyrenbo</td><td class="ok">强 92</td><td>✓</td></tr>
+          <tr class="mid"><td>QQ 邮箱</td><td>ren@qq</td><td class="warn">中 61</td><td class="warn">⚠ 12 天</td></tr>
+          <tr class="mid"><td>招商银行</td><td>ren01</td><td class="ok">强 88</td><td>✓</td></tr>
+          <tr class="mid"><td>微博</td><td>@ren</td><td class="danger">弱 34</td><td class="danger">⚠ 已超期</td></tr>
+        </table></div>
+      </div>
+      <div class="statusbar"><span>24 条 · 平均强度 78</span><span>🔒 已加密</span></div>
+    </div>
+    <div class="mock B-dark">
+      <div class="titlebar">🔐 密码本 — ren</div>
+      <div class="toolbar"><input class="search" value="🔍 搜索…"><button class="btn pri">＋ 新增</button></div>
+      <div class="layout">
+        <div class="sidebar">
+          <div class="sideitem on">全部 (24)</div>
+          <div class="sideitem">社交 (6)</div>
+          <div class="sideitem">邮箱 (4)</div>
+          <div class="sideitem">金融 (5)</div>
+        </div>
+        <div class="content"><table>
+          <tr><th>网站/应用</th><th>用户名</th><th>2FA</th><th>强度</th></tr>
+          <tr><td>GitHub</td><td>kyrenbo</td><td class="totp">482 915</td><td class="ok">92</td></tr>
+          <tr class="mid"><td>QQ 邮箱</td><td>ren@qq</td><td>—</td><td class="warn">61</td></tr>
+          <tr class="mid"><td>招商银行</td><td>ren01</td><td class="totp">703 122</td><td class="ok">88</td></tr>
+        </table></div>
+      </div>
+      <div class="statusbar"><span>24 条</span><span>🔒 已加密</span></div>
+    </div>
+  </div>
+  <div class="samples B-light input-demo">浅色输入框（focus：主色描边 + 柔光圈）</div>
+  <div class="samples B-dark input-demo">深色输入框（focus：主色描边 + 柔光圈）</div>
+  <div class="chips">
+    <span class="chip" style="background:#2563eb"></span><span style="font-size:11px">浅主色 #2563eb</span>
+    <span class="chip" style="background:#3b82f6"></span><span style="font-size:11px">深主色 #3b82f6</span>
+    <span class="chip" style="background:#ffffff;border:1px solid #ddd"></span><span style="font-size:11px">浅底</span>
+    <span class="chip" style="background:#0f1117;border:1px solid #333"></span><span style="font-size:11px">深底</span>
+  </div>
+</div></div>
+
+<!-- ════════ C ════════ -->
+<div class="row"><div class="proposal">
+  <div class="pname" style="color:#7c3aed">C · 暗夜紫（现代个性）</div>
+  <div class="pdesc">深色主打紫调（Arc/Linear 紫），浅色米白紫韵——最有「AI 时代」气质。</div>
+  <div class="pair">
+    <div class="mock C-dark">
+      <div class="titlebar">🔐 密码本 — ren</div>
+      <div class="toolbar"><input class="search" value="🔍 搜索…"><button class="btn pri">＋ 新增</button></div>
+      <div class="layout">
+        <div class="sidebar">
+          <div class="sideitem on">全部 (24)</div>
+          <div class="sideitem">社交 (6)</div>
+          <div class="sideitem">邮箱 (4)</div>
+          <div class="sideitem">金融 (5)</div>
+        </div>
+        <div class="content"><table>
+          <tr><th>网站/应用</th><th>用户名</th><th>2FA</th><th>强度</th></tr>
+          <tr><td>GitHub</td><td>kyrenbo</td><td class="totp">482 915</td><td class="ok">92</td></tr>
+          <tr class="mid"><td>QQ 邮箱</td><td>ren@qq</td><td>—</td><td class="warn">61</td></tr>
+          <tr class="mid"><td>招商银行</td><td>ren01</td><td class="totp">703 122</td><td class="ok">88</td></tr>
+        </table></div>
+      </div>
+      <div class="statusbar"><span>24 条</span><span>🔒 已加密</span></div>
+    </div>
+    <div class="mock C-light">
+      <div class="titlebar">🔐 密码本 — ren</div>
+      <div class="toolbar"><input class="search" value="🔍 搜索…"><button class="btn pri">＋ 新增</button></div>
+      <div class="layout">
+        <div class="sidebar">
+          <div class="sideitem on">全部 (24)</div>
+          <div class="sideitem">社交 (6)</div>
+          <div class="sideitem">邮箱 (4)</div>
+          <div class="sideitem">金融 (5)</div>
+        </div>
+        <div class="content"><table>
+          <tr><th>网站/应用</th><th>用户名</th><th>强度</th><th>到期</th></tr>
+          <tr><td>GitHub</td><td>kyrenbo</td><td class="ok">强 92</td><td>✓</td></tr>
+          <tr class="mid"><td>QQ 邮箱</td><td>ren@qq</td><td class="warn">中 61</td><td class="warn">⚠ 12 天</td></tr>
+          <tr class="mid"><td>招商银行</td><td>ren01</td><td class="ok">强 88</td><td>✓</td></tr>
+        </table></div>
+      </div>
+      <div class="statusbar"><span>24 条 · 平均强度 78</span><span>🔒 已加密</span></div>
+    </div>
+  </div>
+  <div class="samples C-dark input-demo">深色输入框（focus：紫描边 + 柔光圈）</div>
+  <div class="samples C-light input-demo">浅色输入框（focus：紫描边 + 柔光圈）</div>
+  <div class="chips">
+    <span class="chip" style="background:#7c3aed"></span><span style="font-size:11px">浅主色 #7c3aed</span>
+    <span class="chip" style="background:#8b5cf6"></span><span style="font-size:11px">深主色 #8b5cf6</span>
+    <span class="chip" style="background:#faf9fc;border:1px solid #ddd"></span><span style="font-size:11px">浅底</span>
+    <span class="chip" style="background:#131019;border:1px solid #333"></span><span style="font-size:11px">深底</span>
+  </div>
+</div></div>
+
+<!-- ════════ D ════════ -->
+<div class="row"><div class="proposal">
+  <div class="pname" style="color:#b45309">D · 暖砂极简（暖调 Notion 系）</div>
+  <div class="pdesc">暖白/暖棕砂色——柔和护眼，与其他工具差异化最强。</div>
+  <div class="pair">
+    <div class="mock D-light">
+      <div class="titlebar">🔐 密码本 — ren</div>
+      <div class="toolbar"><input class="search" value="🔍 搜索…"><button class="btn pri">＋ 新增</button></div>
+      <div class="layout">
+        <div class="sidebar">
+          <div class="sideitem on">全部 (24)</div>
+          <div class="sideitem">社交 (6)</div>
+          <div class="sideitem">邮箱 (4)</div>
+          <div class="sideitem">金融 (5)</div>
+          <div class="sideitem">工作 (9)</div>
+        </div>
+        <div class="content"><table>
+          <tr><th>网站/应用</th><th>用户名</th><th>强度</th><th>到期</th></tr>
+          <tr><td>GitHub</td><td>kyrenbo</td><td class="ok">强 92</td><td>✓</td></tr>
+          <tr class="mid"><td>QQ 邮箱</td><td>ren@qq</td><td class="warn">中 61</td><td class="warn">⚠ 12 天</td></tr>
+          <tr class="mid"><td>招商银行</td><td>ren01</td><td class="ok">强 88</td><td>✓</td></tr>
+          <tr class="mid"><td>微博</td><td>@ren</td><td class="danger">弱 34</td><td class="danger">⚠ 已超期</td></tr>
+        </table></div>
+      </div>
+      <div class="statusbar"><span>24 条 · 平均强度 78</span><span>🔒 已加密</span></div>
+    </div>
+    <div class="mock D-dark">
+      <div class="titlebar">🔐 密码本 — ren</div>
+      <div class="toolbar"><input class="search" value="🔍 搜索…"><button class="btn pri">＋ 新增</button></div>
+      <div class="layout">
+        <div class="sidebar">
+          <div class="sideitem on">全部 (24)</div>
+          <div class="sideitem">社交 (6)</div>
+          <div class="sideitem">邮箱 (4)</div>
+          <div class="sideitem">金融 (5)</div>
+        </div>
+        <div class="content"><table>
+          <tr><th>网站/应用</th><th>用户名</th><th>2FA</th><th>强度</th></tr>
+          <tr><td>GitHub</td><td>kyrenbo</td><td class="totp">482 915</td><td class="ok">92</td></tr>
+          <tr class="mid"><td>QQ 邮箱</td><td>ren@qq</td><td>—</td><td class="warn">61</td></tr>
+          <tr class="mid"><td>招商银行</td><td>ren01</td><td class="totp">703 122</td><td class="ok">88</td></tr>
+        </table></div>
+      </div>
+      <div class="statusbar"><span>24 条</span><span>🔒 已加密</span></div>
+    </div>
+  </div>
+  <div class="samples D-light input-demo">浅色输入框（focus：暖棕描边）</div>
+  <div class="samples D-dark input-demo">深色输入框（focus：琥珀描边）</div>
+  <div class="chips">
+    <span class="chip" style="background:#b45309"></span><span style="font-size:11px">浅主色 #b45309</span>
+    <span class="chip" style="background:#d97706"></span><span style="font-size:11px">深主色 #d97706</span>
+    <span class="chip" style="background:#faf9f7;border:1px solid #ddd"></span><span style="font-size:11px">浅底</span>
+    <span class="chip" style="background:#191613;border:1px solid #333"></span><span style="font-size:11px">深底</span>
+  </div>
+</div></div>
+
+<div class="sub" style="margin-top:8px">选定后回复「用 A/B/C/D」（可混搭，如「A 浅 + B 深」）。实施时我会：修复浅色主题占位符 bug → 全套 QSS 按选定风格重写 → 截图对比 → 分支+PR 交付。</div>
+</body>
+</html>
