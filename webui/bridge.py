@@ -120,6 +120,43 @@ class Bridge:
                 return {'code': code, 'remaining': remaining}
         return {}
 
+    # ---------- 写入操作 ----------
+
+    def add_entry(self, website: str, username: str, password: str,
+                  url: str = '', category: str = '', notes: str = '',
+                  totp_secret: str = ''):
+        """新增条目（查重走 save_password 内建逻辑）"""
+        self._require_login()
+        ok, message, dup = self.dm.save_password({
+            'website': website.strip(), 'username': username.strip(),
+            'password': password, 'url': url.strip(),
+            'category': category.strip(), 'notes': notes.strip(),
+            'totp_secret': totp_secret.strip(),
+        })
+        return {'ok': ok, 'message': message, 'duplicate': bool(dup)}
+
+    def update_entry(self, entry_id: int, website: str, username: str,
+                     password: str, url: str = '', category: str = '',
+                     notes: str = '', totp_secret: str = ''):
+        """更新条目（保留原 created_at；强度随新密码重算）"""
+        self._require_login()
+        result = self.dm.update_password(entry_id, {
+            'website': website.strip(), 'username': username.strip(),
+            'password': password, 'url': url.strip(),
+            'category': category.strip(), 'notes': notes.strip(),
+            'totp_secret': totp_secret.strip(),
+        }, force_update=True)
+        ok, message = result[0], result[1]   # (ok, msg, dup) 三元组
+        return {'ok': ok, 'message': message}
+
+    def delete_entry(self, entry_id: int):
+        """删除条目（前端二次确认后调用）"""
+        self._require_login()
+        ok = self.dm.delete_password(entry_id)
+        if ok:
+            self.seclog.record('delete_entry', f'删除条目 id={entry_id}')
+        return {'ok': ok, 'message': '已删除' if ok else '条目不存在'}
+
     # ---------- 健康扫描 ----------
 
     def health_scan(self):

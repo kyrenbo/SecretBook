@@ -25,6 +25,9 @@ const api = {
   health_scan: () => call('health_scan'),
   seclog_tail: () => call('seclog_tail'),
   heartbeat: () => call('heartbeat'),
+  add_entry: (p) => call('add_entry', p),
+  update_entry: (p) => call('update_entry', p),
+  delete_entry: (p) => call('delete_entry', p),
 };
 setInterval(() => api.heartbeat().catch(() => {}), 3000);
 
@@ -153,8 +156,8 @@ async function selectEntry(id) {
     ${e.has_totp ? totpBox(e.id) : ''}
     ${e.notes ? `<div class="d-label">备注</div><div class="d-value">${esc(e.notes)}</div>` : ''}
     <div class="d-btns">
-      <button class="btn" onclick="api.edit_entry(${e.id})">编辑</button>
-      <button class="btn danger" onclick="api.delete_entry(${e.id})">删除</button>
+      <button class="btn" onclick="window.api.edit_entry(${e.id})">编辑</button>
+      <button class="btn danger" onclick="window.api.delete_entry(${e.id})">删除</button>
     </div>`;
   d.querySelectorAll('[data-copy]').forEach(b => {
     b.onclick = async () => {
@@ -235,11 +238,6 @@ async function renderLogs() {
   ).join('') || '<div class="empty-hint">暂无日志</div>';
 }
 
-/* ═══ 编辑/删除（pywebview 桥直接挂） ═══ */
-window.api = {
-  edit_entry: (id) => toast('R2：编辑表单复用 Web 模态（开发中）'),
-  delete_entry: async (id) => toast('R2：删除确认流程（开发中）'),
-};
 
 /* ═══ Ctrl+K 快速搜索 ═══ */
 const quick = $('quick');
@@ -300,4 +298,129 @@ async function quickCopy(id) {
 window.notify = (msg) => toast(msg);
 
 /* ═══ 新增（R2 完整表单；当前占位） ═══ */
-$('add-btn').onclick = () => toast('R2：新增表单（开发中）');
+$('add-btn').onclick = () => openForm('add');
+
+/* ═══ 新增/编辑/删除——真实表单（替代占位） ═══ */
+const GEN_UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const GEN_LOWER = 'abcdefghijkmnopqrstuvwxyz';
+const GEN_DIGITS = '23456789';
+const GEN_SYMBOLS = '!@#$%^&*';
+const FORM = {
+  mode: null,   // 'add' | 'edit'
+  id: null,
+};
+
+function genPassword(len = 16) {
+  const sets = [GEN_UPPER, GEN_LOWER, GEN_DIGITS, GEN_SYMBOLS];
+  const buf = new Uint32Array(len);
+  crypto.getRandomValues(buf);
+  // 四类各保底一位（满足复杂度要求），剩余从全池随机
+  const chars = sets.map((set, i) => set[buf[i] % set.length]);
+  const pool = sets.join('');
+  for (let i = sets.length; i < len; i++) chars.push(pool[buf[i] % pool.length]);
+  // Fisher-Yates 洗牌（避免四类字符固定在开头形成模式）
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = buf[i] % (i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}
+
+function strengthOf(pw) {
+  if (!pw) return { score: 0, label: '空' };
+  let classes = 0;
+  if (/[a-z]/.test(pw)) classes++;
+  if (/[A-Z]/.test(pw)) classes++;
+  if (/[0-9]/.test(pw)) classes++;
+  if (/[^a-zA-Z0-9]/.test(pw)) classes++;
+  const entropy = pw.length * Math.log2(Math.max(classes, 1) * (classes >= 3 ? 8 : 12));
+  const score = Math.min(100, Math.round(entropy * 1.8));
+  const label = score >= 80 ? '强' : score >= 50 ? '中' : '弱';
+  return { score, label };
+}
+
+function openForm(mode, entry) {
+  FORM.mode = mode;
+  FORM.id = entry ? entry.id : null;
+  $('form-title').textContent = mode === 'add' ? '新增密码' : '编辑密码';
+  $('f-website').value = entry ? entry.website : '';
+  $('f-username').value = entry ? entry.username : '';
+  $('f-password').value = entry ? entry.password : '';
+  $('f-password').type = 'password';
+  $('f-url').value = entry ? (entry.url || '') : '';
+  $('f-category').value = entry ? (entry.category || '') : '';
+  $('f-notes').value = entry ? (entry.notes || '') : '';
+  $('f-strength').textContent = '';
+  $('f-strength').className = 'strength-line';
+  $('form-err').textContent = '';
+  $('form-modal').classList.remove('hidden');
+  $('f-website').focus();
+}
+
+function closeForm() {
+  $('form-modal').classList.add('hidden');
+}
+
+$('f-gen').onclick = () => {
+  const pw = genPassword(16);
+  $('f-password').value = pw;
+  $('f-password').type = 'text';
+  updateStrength();
+};
+$('f-password').addEventListener('input', updateStrength);
+function updateStrength() {
+  const s = strengthOf($('f-password').value);
+  const el = $('f-strength');
+  el.textContent = s.score ? `强度：${s.label} ${s.score}` : '';
+  el.className = 'strength-line ' + (s.score >= 80 ? 'g' : s.score >= 50 ? 'o' : 'r');
+}
+$('form-cancel').onclick = closeForm;
+
+$('form-save').onclick = async () => {
+  const website = $('f-website').value.trim();
+  const username = $('f-username').value.trim();
+  const password = $('f-password').value;
+  if (!website) { $('form-err').textContent = '网站/应用必填'; return; }
+  if (!username) { $('form-err').textContent = '用户名必填'; return; }
+  if (!password) { $('form-err').textContent = '密码必填'; return; }
+  const payload = {
+    website,
+    username,
+    password,
+    url: $('f-url').value.trim(),
+    category: $('f-category').value.trim(),
+    notes: $('f-notes').value.trim(),
+  };
+  try {
+    const r = FORM.mode === 'add'
+      ? await api.add_entry(payload)
+      : await api.update_entry({ entry_id: FORM.id, ...payload });
+    if (!r.ok) { $('form-err').textContent = r.message || '保存失败'; return; }
+    closeForm();
+    toast(r.message);
+    await loadEntries();
+    if (FORM.mode === 'edit' && FORM.id) selectEntry(FORM.id);
+  } catch (err) {
+    $('form-err').textContent = err.message;
+  }
+};
+
+/* api.add_entry / update_entry / delete_entry 已在传输层定义——这里只挂 UI 入口 */
+$('add-btn').onclick = () => openForm('add');
+
+window.api = {
+  edit_entry: async (id) => {
+    const e = await api.get_entry(id);
+    openForm('edit', { id: e.id, website: e.website, username: e.username,
+                       password: e.password, url: e.url,
+                       category: e.category, notes: e.notes });
+  },
+  delete_entry: async (id) => {
+    if (!confirm('确定删除这条密码？删除后不可恢复。')) return;
+    const r = await api.delete_entry({ entry_id: id });
+    toast(r.message);
+    STATE.currentId = null;
+    $('detail').innerHTML = '<div class="empty-hint">← 从列表选择一条密码</div>';
+    await loadEntries();
+  },
+};
