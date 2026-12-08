@@ -12,19 +12,21 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from utils import design_tokens
 from utils.icon_manager import IconManager
 from utils.security_log import SecurityLog
-from utils.styles import StyleManager
+from utils.styles import StyleManager, ThemeManager
 
+# 事件 → (标签, SDS 颜色令牌键)：色值由主题包定义，主题切换即时生效
 _EVENT_LABELS = {
-    'login_success': ('登录成功', '#27ae60'),
-    'login_failure': ('登录失败', '#e74c3c'),
-    'logout': ('注销', '#7f8c8d'),
-    'auto_lock': ('自动锁定', '#f39c12'),
-    'export': ('导出加密备份', '#3498db'),
-    'csv_plaintext_export': ('明文 CSV 导出', '#e74c3c'),
-    'revert': ('版本回滚', '#9b59b6'),
-    'stats_viewed': ('查看统计', '#95a5a6'),
+    'login_success': ('登录成功', 'status.success'),
+    'login_failure': ('登录失败', 'status.danger'),
+    'logout': ('注销', 'text.muted'),
+    'auto_lock': ('自动锁定', 'status.warning'),
+    'export': ('导出加密备份', 'status.info'),
+    'csv_plaintext_export': ('明文 CSV 导出', 'status.danger'),
+    'revert': ('版本回滚', 'accent.base'),
+    'stats_viewed': ('查看统计', 'text.muted'),
 }
 
 
@@ -38,6 +40,8 @@ class SecurityLogDialog(QDialog):
         self.apply_styles()
 
     def setup_ui(self):
+        theme = ThemeManager.current()
+        c = design_tokens.color
         IconManager.set_window_icon(self)
         self.setWindowTitle('安全日志')
         self.setFixedSize(520, 520)
@@ -50,12 +54,12 @@ class SecurityLogDialog(QDialog):
         title = QLabel('🛡️ 安全日志')
         title.setAlignment(Qt.AlignCenter)
         title.setFont(QFont('Microsoft YaHei', 14, QFont.Bold))
-        title.setStyleSheet('color: #2c3e50;')
+        title.setStyleSheet(f"color: {c(theme, 'text.secondary')};")
         layout.addWidget(title)
 
         note = QLabel('仅记录本次运行内的敏感操作时间线（不落盘，重启清零）。')
         note.setWordWrap(True)
-        note.setStyleSheet('color: #95a5a6; font-size: 11px;')
+        note.setStyleSheet(f"color: {c(theme, 'text.muted')}; font-size: 11px;")
         layout.addWidget(note)
 
         scroll = QScrollArea()
@@ -70,19 +74,21 @@ class SecurityLogDialog(QDialog):
         if not entries:
             empty = QLabel('本次运行暂无安全事件记录。')
             empty.setAlignment(Qt.AlignCenter)
-            empty.setStyleSheet('color: #95a5a6; font-size: 13px; padding: 30px;')
+            empty.setStyleSheet(
+                f"color: {c(theme, 'text.muted')}; font-size: 13px; padding: 30px;")
             content_layout.addWidget(empty)
         for e in entries:
-            label, color = _EVENT_LABELS.get(e.event, (e.event, '#7f8c8d'))
+            label, token_key = _EVENT_LABELS.get(e.event, (e.event, 'text.muted'))
             ts = e.ts.strftime('%H:%M:%S')
             detail = f' — {e.detail}' if e.detail else ''
             row = QLabel(
-                f'<span style="color:{color};"><b>{label}</b></span>'
-                f'<span style="color:#95a5a6;"> {ts}{detail}</span>')
+                f'<span style="color:{c(theme, token_key)};"><b>{label}</b></span>'
+                f'<span style="color:{c(theme, "text.muted")};"> {ts}{detail}</span>')
             row.setWordWrap(True)
             row.setStyleSheet(
-                'background: #f8f9fa; border: 1px solid #e0e0e0;'
-                'border-radius: 6px; padding: 6px;')
+                f"background: {c(theme, 'bg.canvas')};"
+                f" border: 1px solid {c(theme, 'border.strong')};"
+                f" border-radius: {c(theme, 'radius.sm')}; padding: 6px;")
             content_layout.addWidget(row)
 
         content_layout.addStretch()
