@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>SecretBook 布局范式革命 · 4 个方向</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Microsoft YaHei','Segoe UI',sans-serif; }
+  body { background:#0c0e12; color:#e6eaf0; padding:28px; }
+  h1 { font-size:24px; margin-bottom:4px; }
+  .sub { color:#9aa2ad; font-size:13px; margin-bottom:10px; max-width:960px; line-height:1.7; }
+  h2.sec { font-size:18px; margin:36px 0 6px; padding-left:10px; border-left:4px solid #3aa564; }
+  .pd { font-size:12px; color:#8b95a3; margin-bottom:14px; max-width:900px; line-height:1.7; }
+  .pair { display:flex; gap:16px; flex-wrap:wrap; }
+  .shot { flex:1; min-width:480px; }
+  .tag { font-size:11px; font-weight:700; display:inline-block; padding:2px 10px; border-radius:10px; margin-bottom:6px; }
+  .tag.d { background:#14171c; color:#3aa564; border:1px solid #3a4150; }
+  .tag.l { background:#f4f6f8; color:#1e7a46; border:1px solid #c9d1dc; }
+  .note { font-size:12px; color:#8b95a3; margin-top:8px; line-height:1.7; }
+  kbd { background:#242933; border:1px solid #3a4150; border-radius:5px; padding:1px 7px; font-size:10.5px;
+        font-family:Consolas,monospace; color:#c0c8d2; }
+  .mono { font-family:Consolas,monospace; }
+  svg.ic { width:15px; height:15px; vertical-align:-3px; }
+  svg.ic2 { width:20px; height:20px; vertical-align:-5px; }
+
+  /* 墨绿深色令牌 */
+  .dk { background:#14171c; color:#e6eaf0; border:1px solid #262b34; border-radius:14px; overflow:hidden; }
+  /* 墨绿浅色令牌 */
+  .lt { background:#f4f6f8; color:#1e2530; border:1px solid #d6dde4; border-radius:14px; overflow:hidden; }
+
+  .accent { color:#3aa564; } .lt .accent { color:#1e7a46; }
+  .muted { color:#8b95a3; } .lt .muted { color:#778392; }
+  .warn { color:#e09a3e; } .lt .warn { color:#b45309; }
+  .dgr { color:#e06058; } .lt .dgr { color:#c2352f; }
+  .soft-g { background:#1e3328; color:#48b873; }
+  .lt .soft-g { background:#e2f1e8; color:#1e7a46; }
+  .soft-r { background:#371e1d; color:#e06058; }
+  .lt .soft-r { background:#fce8e7; color:#c2352f; }
+  .soft-o { background:#332918; color:#e09a3e; }
+  .lt .soft-o { background:#fdf0dd; color:#b45309; }
+
+  /* ═══ A 聚焦搜索流 ═══ */
+  .A-spot { padding:56px 0 30px; text-align:center; }
+  .A-logo { font-size:13px; font-weight:700; letter-spacing:4px; color:#8b95a3; margin-bottom:26px; }
+  .A-search { width:min(560px,84%); margin:0 auto; background:#1d2129; border:2px solid #3aa564;
+              border-radius:14px; display:flex; align-items:center; gap:10px; padding:13px 18px;
+              box-shadow:0 0 0 4px rgba(58,165,100,.12), 0 14px 40px rgba(0,0,0,.5); }
+  .A-search input { flex:1; background:none; border:none; outline:none; color:#e6eaf0; font-size:16px; }
+  .A-search .k { font-size:10px; color:#5c6673; }
+  .A-results { width:min(560px,84%); margin:10px auto 0; background:#1d2129; border:1px solid #2a303b;
+               border-radius:12px; overflow:hidden; text-align:left; }
+  .A-item { display:flex; align-items:center; gap:12px; padding:11px 16px; border-bottom:1px solid #1f242d; }
+  .A-item.on { background:#1e3328; }
+  .fav { width:30px; height:30px; border-radius:8px; display:flex; align-items:center; justify-content:center;
+         font-weight:800; font-size:13px; flex:none; }
+  .A-item .nm { flex:1; } .A-item .nm b { font-size:13px; display:block; }
+  .A-item .nm span { font-size:10.5px; color:#8b95a3; }
+  .A-foot { display:flex; justify-content:space-between; width:min(560px,84%); margin:14px auto 0;
+            font-size:10.5px; color:#5c6673; }
+  .A-health { position:absolute; top:14px; right:16px; font-size:11px; }
+
+  /* ═══ B 卡片画廊 ═══ */
+  .B { padding:0 0 16px; }
+  .B-head { padding:14px 18px 10px; display:flex; align-items:center; gap:12px; }
+  .B-head .ttl { font-weight:800; font-size:16px; flex:1; }
+  .B-banner { margin:0 18px 12px; border-radius:12px; padding:14px 18px; display:flex; align-items:center; gap:16px;
+              background:linear-gradient(120deg,#1e3328,#14171c); border:1px solid #26573d; }
+  .B-ring { width:52px; height:52px; border-radius:50%; flex:none;
+            background:conic-gradient(#3aa564 78%, #2a303b 0); display:flex; align-items:center; justify-content:center; }
+  .B-ring i { width:38px; height:38px; border-radius:50%; background:#14171c; display:flex;
+              align-items:center; justify-content:center; font-style:normal; font-weight:800; font-size:14px; }
+  .B-banner .tx b { font-size:13px; display:block; } .B-banner .tx span { font-size:11px; color:#8b95a3; }
+  .B-pills { display:flex; gap:7px; padding:0 18px 12px; flex-wrap:wrap; }
+  .B-pill { padding:5px 14px; border-radius:16px; font-size:11px; background:#1d2129; color:#8b95a3; }
+  .B-pill.on { background:#1e3328; color:#48b873; font-weight:700; }
+  .B-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; padding:0 18px; }
+  .card { background:#1d2129; border:1px solid #262b34; border-radius:12px; padding:13px; }
+  .card:hover { border-color:#3aa564; }
+  .card .top { display:flex; align-items:center; gap:9px; margin-bottom:9px; }
+  .card .nm b { font-size:12.5px; display:block; } .card .nm span { font-size:10px; color:#8b95a3; }
+  .ring2 { width:34px; height:34px; border-radius:50%; margin-left:auto; flex:none;
+           display:flex; align-items:center; justify-content:center; font-style:normal; font-size:10px; font-weight:700; }
+  .ring2.g { background:conic-gradient(#3aa564 88%, #2a303b 0); color:#48b873; }
+  .ring2.o { background:conic-gradient(#e09a3e 58%, #2a303b 0); color:#e09a3e; }
+  .ring2.r { background:conic-gradient(#e06058 30%, #2a303b 0); color:#e06058; }
+  .ring2 i { width:26px; height:26px; border-radius:50%; background:#1d2129; display:flex;
+             align-items:center; justify-content:center; }
+  .card .meta { font-size:10px; color:#8b95a3; display:flex; gap:8px; }
+
+  /* ═══ C 三栏工作台 ═══ */
+  .C { display:flex; min-height:330px; }
+  .C-rail { width:52px; background:#10131a; display:flex; flex-direction:column; align-items:center;
+            padding:12px 0; gap:6px; }
+  .C-rail .rb { width:34px; height:34px; border-radius:9px; display:flex; align-items:center;
+                justify-content:center; color:#8b95a3; }
+  .C-rail .rb.on { background:#1e3328; color:#48b873; }
+  .C-list { width:220px; border-right:1px solid #23262f; background:#171a21; }
+  .C-list .lh { padding:10px 14px; font-size:11px; color:#8b95a3; display:flex; justify-content:space-between; }
+  .C-row { display:flex; align-items:center; gap:9px; padding:9px 14px; border-left:3px solid transparent; }
+  .C-row.on { background:#1e3328; border-left-color:#3aa564; }
+  .C-row .nm { flex:1; } .C-row .nm b { font-size:12px; display:block; }
+  .C-row .nm span { font-size:10px; color:#8b95a3; }
+  .C-totp { font-family:Consolas,monospace; font-size:11px; color:#5a90e8; }
+  .C-detail { flex:1; padding:16px 20px; background:#14171c; }
+  .C-detail .dt { font-weight:800; font-size:15px; margin-bottom:2px; }
+  .C-detail .du { font-size:11px; color:#8b95a3; margin-bottom:14px; }
+  .C-field { display:flex; justify-content:space-between; align-items:center; padding:9px 12px;
+             background:#1d2129; border-radius:9px; margin-bottom:8px; font-size:12px; }
+  .C-field .fl { color:#8b95a3; font-size:10.5px; display:block; margin-bottom:2px; }
+  .C-field .act { color:#3aa564; font-size:10.5px; }
+
+  /* ═══ D 健康仪表盘 ═══ */
+  .D { padding:18px 22px; }
+  .D-hero { display:flex; align-items:center; gap:22px; padding:20px 24px; border-radius:14px;
+            background:linear-gradient(120deg,#1e3328,#171a21); border:1px solid #26573d; margin-bottom:14px; }
+  .D-ring { width:96px; height:96px; border-radius:50%; flex:none;
+            background:conic-gradient(#3aa564 78%, #2a303b 0); display:flex; align-items:center; justify-content:center; }
+  .D-ring i { width:70px; height:70px; border-radius:50%; background:#14171c; display:flex; flex-direction:column;
+              align-items:center; justify-content:center; font-style:normal; }
+  .D-ring i b { font-size:24px; } .D-ring i span { font-size:9px; color:#8b95a3; }
+  .D-hero .ht b { font-size:16px; display:block; margin-bottom:3px; }
+  .D-hero .ht span { font-size:12px; color:#8b95a3; }
+  .D-cards { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px; }
+  .D-card { background:#1d2129; border:1px solid #262b34; border-radius:12px; padding:14px; }
+  .D-card .n { font-size:22px; font-weight:800; }
+  .D-card .l { font-size:11px; color:#8b95a3; margin-top:2px; }
+  .D-fix { background:#1d2129; border:1px solid #262b34; border-radius:12px; padding:6px 14px; }
+  .D-fix .fh { font-size:11px; font-weight:700; color:#8b95a3; padding:8px 0 4px; }
+  .D-fixrow { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid #1f242d; font-size:12px; }
+  .D-fixrow .go { margin-left:auto; font-size:10.5px; color:#3aa564; font-weight:700; }
+
+  /* ═══ 图标系统 ═══ */
+  .iconbar { display:flex; gap:18px; flex-wrap:wrap; background:#14171c; border:1px solid #262b34;
+             border-radius:14px; padding:18px 22px; }
+  .iccell { text-align:center; font-size:10px; color:#8b95a3; }
+  .iccell svg { width:26px; height:26px; color:#c0c8d2; display:block; margin:0 auto 5px; }
+  .iccell.g svg { color:#3aa564; }
+</style>
+</head>
+<body>
+<h1>SecretBook 布局范式革命 · 4 个方向</h1>
+<div class="sub">全部基于 SDS 令牌（墨绿深色主打）——变的是<b>信息架构与交互范式</b>，不是颜色。emoji 图标全部废弃，换单色线性图标（随主题染色）。每张图右下有该范式的取舍说明。</div>
+
+<!-- ══════ A 聚焦搜索流 ══════ -->
+<h2 class="sec">A · 聚焦搜索流（Spotlight / Raycast 范式）</h2>
+<div class="pd">没有侧栏、没有表格、没有工具栏——<b>窗口即搜索框</b>。打开应用 = 光标已在搜索框，输入即筛选，↑↓ 选择，回车进详情/复制密码。这是「一切皆查询」的 AI 时代范式：应用退化为一个常驻快捷入口。分类浏览、健康报告全部变成搜索内的快捷动作（输入 <b>#弱密码</b>、<b>#超龄</b> 即过滤）。</div>
+<div class="pair">
+  <div class="shot"><span class="tag d">深色 · 主形态</span>
+    <div class="dk A-spot">
+      <div class="A-logo">SECRETBOOK</div>
+      <div class="A-search">
+        <svg class="ic2" viewBox="0 0 24 24" fill="none" stroke="#3aa564" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input value="招商" readonly>
+        <span class="k">ESC 关闭</span>
+      </div>
+      <div class="A-results">
+        <div class="A-item on">
+          <div class="fav" style="background:#1e3328;color:#48b873">招</div>
+          <div class="nm"><b>招商银行 <span class="pill soft-g" style="padding:1px 8px;border-radius:9px;font-size:9.5px">2FA</span></b><span>ren01 · 金融</span></div>
+          <span class="mono accent" style="font-size:11px">703 122</span>
+          <kbd>↵ 复制</kbd>
+        </div>
+        <div class="A-item">
+          <div class="fav" style="background:#332918;color:#e09a3e">招</div>
+          <div class="nm"><b>招商证券</b><span>ren02 · 金融 · <span class="warn">超龄 128 天</span></span></div>
+        </div>
+        <div class="A-item">
+          <div class="fav" style="background:#371e1d;color:#e06058">微</div>
+          <div class="nm"><b>微博</b><span>@ren · 社交 · <span class="dgr">弱密码</span></span></div>
+        </div>
+      </div>
+      <div class="A-foot">
+        <span><kbd>↑↓</kbd> 选择 · <kbd>↵</kbd> 复制密码 · <kbd>Ctrl↵</kbd> 详情 · <kbd>Ctrl N</kbd> 新增</span>
+        <span><kbd>#弱密码</kbd> <kbd>#超龄</kbd> <kbd>#2fa</kbd> 快捷过滤</span>
+      </div>
+      <div class="A-health accent">健康 78 ●</div>
+    </div>
+  </div>
+  <div class="shot"><span class="tag l">浅色</span>
+    <div class="lt A-spot">
+      <div class="A-logo" style="color:#778392">SECRETBOOK</div>
+      <div class="A-search" style="background:#fff;border-color:#1e7a46;box-shadow:0 0 0 4px rgba(30,122,70,.12),0 14px 40px rgba(0,0,0,.12)">
+        <svg class="ic2" viewBox="0 0 24 24" fill="none" stroke="#1e7a46" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input value="招商" readonly style="color:#1e2530">
+        <span class="k" style="color:#aab3bf">ESC 关闭</span>
+      </div>
+      <div class="A-results" style="background:#fff;border-color:#e3e8ee">
+        <div class="A-item on" style="border-color:#e3e8ee">
+          <div class="fav" style="background:#e2f1e8;color:#1e7a46">招</div>
+          <div class="nm"><b style="color:#1e2530">招商银行</b><span style="color:#778392">ren01 · 金融</span></div>
+          <span class="mono" style="font-size:11px;color:#2563eb">703 122</span>
+        </div>
+        <div class="A-item" style="border-color:#e3e8ee">
+          <div class="fav" style="background:#fdf0dd;color:#b45309">招</div>
+          <div class="nm"><b style="color:#1e2530">招商证券</b><span style="color:#778392">ren02 · <span style="color:#b45309">超龄</span></span></div>
+        </div>
+      </div>
+      <div class="A-foot" style="color:#778392">
+        <span><kbd style="background:#eef1f4;border-color:#c9d1dc">↑↓</kbd> 选择 · <kbd style="background:#eef1f4;border-color:#c9d1dc">↵</kbd> 复制</span>
+        <span>健康 78 ●</span>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="note"><b>取舍</b>：✓ 极致快（键盘流，2 秒取密码）✓ 窗口小、常驻托盘合理 ✓ 最像"AI 时代的应用" ✗ 逐条浏览管理全库效率低（靠 #过滤弥补）。适合：你 90% 时间是"取密码"而不是"管理密码"。</div>
+
+<!-- ══════ B 卡片画廊 ══════ -->
+<h2 class="sec">B · 卡片画廊（favicon 前置 + 强度环）</h2>
+<div class="pd">分类变横排 pill（不再占侧栏），密码变<b>卡片网格</b>：站点首字大标 + 强度环形进度 + 2FA/超龄徽章。顶部健康横幅常驻（环形健康分）。点卡片 → 右侧滑出详情抽屉。视觉最丰富，手机 App 的观感。</div>
+<div class="pair">
+  <div class="shot"><span class="tag d">深色 · 主形态</span>
+    <div class="dk B">
+      <div class="B-head"><span class="ttl">全部密码</span>
+        <svg class="ic2" viewBox="0 0 24 24" fill="none" stroke="#8b95a3" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <button class="btn" style="background:#3aa564;color:#08130c;border:none;border-radius:8px;padding:7px 16px;font-size:11px;font-weight:700">＋ 新增</button>
+      </div>
+      <div class="B-banner">
+        <div class="B-ring"><i>78</i></div>
+        <div class="tx"><b>健康分 78 · 良好</b><span>2 条超龄 · 3 条弱密码 · 1 条建议立即更换（微博）</span></div>
+        <button class="btn" style="margin-left:auto;background:#1e3328;color:#48b873;border:none;border-radius:8px;padding:7px 14px;font-size:11px;font-weight:700">一键体检 →</button>
+      </div>
+      <div class="B-pills">
+        <span class="B-pill on">全部 24</span><span class="B-pill">社交 6</span><span class="B-pill">邮箱 4</span>
+        <span class="B-pill">金融 5</span><span class="B-pill">工作 9</span>
+      </div>
+      <div class="B-grid">
+        <div class="card"><div class="top"><div class="fav" style="background:#1e3328;color:#48b873">G</div>
+          <div class="nm"><b>GitHub</b><span>kyrenbo</span></div><div class="ring2 g"><i>92</i></div></div>
+          <div class="meta"><span class="soft-g" style="padding:1px 7px;border-radius:8px;font-size:9px">2FA</span><span>✓ 健康</span></div>
+        </div>
+        <div class="card"><div class="top"><div class="fav" style="background:#332918;color:#e09a3e">Q</div>
+          <div class="nm"><b>QQ 邮箱</b><span>ren@qq</span></div><div class="ring2 o"><i>61</i></div></div>
+          <div class="meta"><span class="soft-o" style="padding:1px 7px;border-radius:8px;font-size:9px">12 天到期</span></div>
+        </div>
+        <div class="card"><div class="top"><div class="fav" style="background:#1e3328;color:#48b873">招</div>
+          <div class="nm"><b>招商银行</b><span>ren01</span></div><div class="ring2 g"><i>88</i></div></div>
+          <div class="meta"><span class="soft-g" style="padding:1px 7px;border-radius:8px;font-size:9px">2FA</span><span>✓</span></div>
+        </div>
+        <div class="card"><div class="top"><div class="fav" style="background:#371e1d;color:#e06058">微</div>
+          <div class="nm"><b>微博</b><span>@ren</span></div><div class="ring2 r"><i>34</i></div></div>
+          <div class="meta"><span class="soft-r" style="padding:1px 7px;border-radius:8px;font-size:9px">弱密码 · 超龄</span></div>
+        </div>
+        <div class="card" style="opacity:.55;display:flex;align-items:center;justify-content:center;min-height:86px;
+             border-style:dashed"><span style="font-size:12px;color:#5c6673">＋ 新增条目</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="shot"><span class="tag l">浅色</span>
+    <div class="lt B">
+      <div class="B-head"><span class="ttl" style="color:#1e2530">全部密码</span>
+        <button class="btn" style="background:#1e7a46;color:#fff;border:none;border-radius:8px;padding:7px 16px;font-size:11px;font-weight:700">＋ 新增</button>
+      </div>
+      <div class="B-banner" style="background:linear-gradient(120deg,#e2f1e8,#ffffff);border-color:#b9dcc8">
+        <div class="B-ring" style="background:conic-gradient(#1e7a46 78%, #e3e8ee 0)"><i style="background:#fff;color:#1e7a46">78</i></div>
+        <div class="tx"><b style="color:#14352a">健康分 78 · 良好</b><span style="color:#778392">2 条超龄 · 3 条弱密码</span></div>
+        <button class="btn" style="margin-left:auto;background:#e2f1e8;color:#1e7a46;border:none;border-radius:8px;padding:7px 14px;font-size:11px;font-weight:700">一键体检 →</button>
+      </div>
+      <div class="B-pills">
+        <span class="B-pill on" style="background:#e2f1e8;color:#1e7a46">全部 24</span>
+        <span class="B-pill" style="background:#fff">社交 6</span><span class="B-pill" style="background:#fff">邮箱 4</span>
+      </div>
+      <div class="B-grid">
+        <div class="card" style="background:#fff;border-color:#e3e8ee"><div class="top"><div class="fav" style="background:#e2f1e8;color:#1e7a46">G</div>
+          <div class="nm"><b style="color:#1e2530">GitHub</b><span style="color:#778392">kyrenbo</span></div>
+          <div class="ring2 g" style="background:conic-gradient(#1e7a46 88%, #e3e8ee 0);color:#1e7a46"><i style="background:#fff">92</i></div></div>
+          <div class="meta"><span class="soft-g" style="padding:1px 7px;border-radius:8px;font-size:9px">2FA</span><span style="color:#778392">✓</span></div>
+        </div>
+        <div class="card" style="background:#fff;border-color:#e3e8ee"><div class="top"><div class="fav" style="background:#fdf0dd;color:#b45309">Q</div>
+          <div class="nm"><b style="color:#1e2530">QQ 邮箱</b><span style="color:#778392">ren@qq</span></div>
+          <div class="ring2 o" style="background:conic-gradient(#b45309 58%, #e3e8ee 0);color:#b45309"><i style="background:#fff">61</i></div></div>
+          <div class="meta"><span class="soft-o" style="padding:1px 7px;border-radius:8px;font-size:9px">12 天到期</span></div>
+        </div>
+        <div class="card" style="opacity:.55;display:flex;align-items:center;justify-content:center;min-height:86px;
+             border-style:dashed;border-color:#c9d1dc;background:transparent"><span style="font-size:12px;color:#778392">＋ 新增条目</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="note"><b>取舍</b>：✓ 一眼扫全库（视觉记忆定位比文字搜索快）✓ 强度环让安全状态可视化 ✗ 密度低（24+ 条后靠分类 pill + 搜索）。适合：条目量中等、喜欢"App 观感"。</div>
+
+<!-- ══════ C 三栏工作台 ══════ -->
+<h2 class="sec">C · 三栏工作台（图标导航 + 常驻详情）</h2>
+<div class="pd">1Password 8 范式：<b>56px 图标竖轨</b>（纯图标导航：全部/分类/健康/日志/设置）→ 单列条目列表（行内 TOTP 实时码）→ <b>右侧常驻详情面板</b>（选中即显示，不再弹对话框）。信息密度最高，桌面效率流。</div>
+<div class="pair">
+  <div class="shot" style="flex:2"><span class="tag d">深色 · 主形态</span>
+    <div class="dk">
+      <div class="C">
+        <div class="C-rail">
+          <svg class="ic2" viewBox="0 0 24 24" fill="none" stroke="#3aa564" stroke-width="2" style="margin-bottom:8px"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>
+          <div class="rb on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 12l2 2 4-4"/></svg></div>
+          <div class="rb"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg></div>
+          <div class="rb"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v5l3 3"/><circle cx="12" cy="12" r="8"/></svg></div>
+          <div class="rb"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1m0-12.8l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></div>
+        </div>
+        <div class="C-list">
+          <div class="lh"><span>全部密码</span><span>24 条</span></div>
+          <div class="C-row"><div class="fav" style="background:#1e3328;color:#48b873">G</div>
+            <div class="nm"><b>GitHub</b><span>kyrenbo</span></div><span class="soft-g" style="padding:1px 6px;border-radius:7px;font-size:9px">2FA</span></div>
+          <div class="C-row on"><div class="fav" style="background:#1e3328;color:#48b873">招</div>
+            <div class="nm"><b>招商银行</b><span>ren01</span></div><span class="C-totp">703 122</span></div>
+          <div class="C-row"><div class="fav" style="background:#332918;color:#e09a3e">Q</div>
+            <div class="nm"><b>QQ 邮箱</b><span>ren@qq</span></div><span class="warn" style="font-size:10px">61</span></div>
+          <div class="C-row"><div class="fav" style="background:#371e1d;color:#e06058">微</div>
+            <div class="nm"><b>微博</b><span>@ren</span></div><span class="dgr" style="font-size:10px">34</span></div>
+        </div>
+        <div class="C-detail">
+          <div class="dt">招商银行</div>
+          <div class="du">金融 · 强 88 · ✓ 健康使用中</div>
+          <div class="C-field"><div><span class="fl">用户名</span>ren01</div><span class="act">复制</span></div>
+          <div class="C-field"><div><span class="fl">密码</span>••••••••••</div><span class="act">显示 · 复制</span></div>
+          <div class="C-field"><div><span class="fl">两步验证码</span><span class="C-totp" style="font-size:14px">703 122</span> · 18s</div><span class="act">复制</span></div>
+          <div class="C-field"><div><span class="fl">网址</span>www.cmbchina.com</div><span class="act">打开</span></div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button class="btn" style="background:#1e3328;color:#48b873;border:none;border-radius:8px;padding:7px 16px;font-size:11px;font-weight:700">编辑</button>
+            <button class="btn" style="background:#371e1d;color:#e06058;border:none;border-radius:8px;padding:7px 16px;font-size:11px;font-weight:700">删除</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="shot"><span class="tag l">浅色（同构）</span>
+    <div class="lt" style="min-height:330px;display:flex">
+      <div class="C-rail" style="background:#eef1f4">
+        <div class="rb on" style="background:#e2f1e8;color:#1e7a46"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 12l2 2 4-4"/></svg></div>
+        <div class="rb" style="color:#778392"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg></div>
+        <div class="rb" style="color:#778392"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/></svg></div>
+      </div>
+      <div class="C-list" style="background:#fafbfc;border-color:#e3e8ee">
+        <div class="lh" style="color:#778392"><span>全部密码</span><span>24 条</span></div>
+        <div class="C-row"><div class="fav" style="background:#e2f1e8;color:#1e7a46">G</div>
+          <div class="nm"><b style="color:#1e2530">GitHub</b><span style="color:#778392">kyrenbo</span></div></div>
+        <div class="C-row on" style="background:#e2f1e8;border-left-color:#1e7a46"><div class="fav" style="background:#fff;color:#1e7a46">招</div>
+          <div class="nm"><b style="color:#1e2530">招商银行</b><span style="color:#778392">ren01</span></div>
+          <span class="C-totp" style="color:#2563eb">703 122</span></div>
+        <div class="C-row"><div class="fav" style="background:#fdf0dd;color:#b45309">Q</div>
+          <div class="nm"><b style="color:#1e2530">QQ 邮箱</b><span style="color:#778392">ren@qq</span></div></div>
+      </div>
+      <div class="C-detail" style="background:#f4f6f8">
+        <div class="dt" style="color:#1e2530">招商银行</div>
+        <div class="du" style="color:#778392">金融 · 强 88 · ✓ 健康</div>
+        <div class="C-field" style="background:#fff"><div><span class="fl" style="color:#778392">用户名</span><span style="color:#1e2530">ren01</span></div><span class="act" style="color:#1e7a46">复制</span></div>
+        <div class="C-field" style="background:#fff"><div><span class="fl" style="color:#778392">两步验证码</span><span class="mono" style="color:#2563eb">703 122</span></div><span class="act" style="color:#1e7a46">复制</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="note"><b>取舍</b>：✓ 密度最高、查看-编辑零弹窗（详情常驻）✓ 图标轨可扩展（健康/日志/设置各有家）✗ 三栏在小窗口挤。适合：重度管理场景、桌面大屏。</div>
+
+<!-- ══════ D 健康仪表盘优先 ══════ -->
+<h2 class="sec">D · 健康仪表盘优先（安全价值前置）</h2>
+<div class="pd">首屏不是密码列表，是<b>安全驾驶舱</b>：健康大环 + 三张风险卡 + 「需要处理」行动清单（每条带一键修复动作）。密码列表退为第二 tab。SecretBook 的差异点不再是"又一个密码管理器"，而是"唯一把你的安全当产品主体的"。</div>
+<div class="pair">
+  <div class="shot" style="flex:1.4"><span class="tag d">深色 · 首屏</span>
+    <div class="dk D">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <b style="font-size:15px">安全总览</b>
+        <span style="font-size:10.5px;color:#8b95a3">最近体检：今天 09:41</span>
+      </div>
+      <div class="D-hero">
+        <div class="D-ring"><i><b>78</b><span>健康分</span></i></div>
+        <div class="ht"><b>良好，但 1 条需要立即处理</b><span>微博弱密码已超期 128 天 · 上次更换 2025 年</span></div>
+      </div>
+      <div class="D-cards">
+        <div class="D-card"><div class="n dgr">3</div><div class="l">弱密码（强度 &lt; 50）</div></div>
+        <div class="D-card"><div class="n warn">2</div><div class="l">超龄未更换（&gt; 90 天）</div></div>
+        <div class="D-card"><div class="n accent">11 / 24</div><div class="l">已启用 2FA</div></div>
+      </div>
+      <div class="D-fix">
+        <div class="fh">需要处理（按优先级）</div>
+        <div class="D-fixrow"><span class="pill soft-r" style="padding:1px 8px;border-radius:9px;font-size:9.5px">立即</span>
+          <span>更换微博密码（弱 34 · 超期 128 天）</span><span class="go">立即更换 →</span></div>
+        <div class="D-fixrow"><span class="pill soft-o" style="padding:1px 8px;border-radius:9px;font-size:9.5px">本周</span>
+          <span>QQ 邮箱 12 天后到期（中 61）</span><span class="go">预生成新密码 →</span></div>
+        <div class="D-fixrow"><span class="pill soft-g" style="padding:1px 8px;border-radius:9px;font-size:9.5px">建议</span>
+          <span>给 13 条未启用 2FA 的金融/邮箱条目加 TOTP</span><span class="go">批量查看 →</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="shot"><span class="tag l">浅色 · 首屏</span>
+    <div class="lt D">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <b style="font-size:15px;color:#1e2530">安全总览</b>
+        <span style="font-size:10.5px;color:#778392">最近体检：今天 09:41</span>
+      </div>
+      <div class="D-hero" style="background:linear-gradient(120deg,#e2f1e8,#ffffff);border-color:#b9dcc8">
+        <div class="D-ring" style="background:conic-gradient(#1e7a46 78%, #e3e8ee 0)"><i style="background:#fff"><b style="color:#1e7a46">78</b><span style="color:#778392">健康分</span></i></div>
+        <div class="ht"><b style="color:#14352a">良好，但 1 条需要立即处理</b><span>微博弱密码已超期 128 天</span></div>
+      </div>
+      <div class="D-cards">
+        <div class="D-card" style="background:#fff;border-color:#e3e8ee"><div class="n dgr">3</div><div class="l">弱密码</div></div>
+        <div class="D-card" style="background:#fff;border-color:#e3e8ee"><div class="n warn">2</div><div class="l">超龄</div></div>
+        <div class="D-card" style="background:#fff;border-color:#e3e8ee"><div class="n" style="color:#1e7a46">11 / 24</div><div class="l">已启用 2FA</div></div>
+      </div>
+      <div class="D-fix" style="background:#fff;border-color:#e3e8ee">
+        <div class="fh" style="color:#778392">需要处理（按优先级）</div>
+        <div class="D-fixrow" style="border-color:#eef1f4"><span class="pill soft-r" style="padding:1px 8px;border-radius:9px;font-size:9.5px">立即</span>
+          <span style="color:#1e2530">更换微博密码</span><span class="go">立即更换 →</span></div>
+        <div class="D-fixrow" style="border-color:#eef1f4"><span class="pill soft-o" style="padding:1px 8px;border-radius:9px;font-size:9.5px">本周</span>
+          <span style="color:#1e2530">QQ 邮箱 12 天后到期</span><span class="go">预生成 →</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="note"><b>取舍</b>：✓ 差异化最强（竞品没人这么做首屏）✓ 把已有的健康报告/超龄/统计功能从"藏在菜单里"变成"产品主体" ✓ 申请 Qoder 时的叙事最好讲 ✗ 取密码多一步（首 tab 不是列表，靠顶栏一键切）。适合：想把 SecretBook 从"工具"升级成"安全产品"叙事。</div>
+
+<!-- ══════ 图标系统 ══════ -->
+<h2 class="sec">图标系统（emoji 全废 → 单色线性图标，随主题染色）</h2>
+<div class="iconbar">
+  <div class="iccell g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg>品牌盾牌</div>
+  <div class="iccell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="12" r="4"/><path d="M12 12h9m-3-3v6"/></svg>密码</div>
+  <div class="iccell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>搜索</div>
+  <div class="iccell g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg>健康</div>
+  <div class="iccell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 12l2 2 4-4"/></svg>条目</div>
+  <div class="iccell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14m-7-7h14"/></svg>新增</div>
+  <div class="iccell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v5l3 3"/><circle cx="12" cy="12" r="8"/></svg>到期/超龄</div>
+  <div class="iccell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="11" width="10" height="9" rx="2"/><path d="M10 11V8a2 2 0 014 0v3"/></svg>锁定</div>
+  <div class="iccell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>列表</div>
+  <div class="iccell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17l6-6 4 4 6-8"/></svg>趋势</div>
+  <div class="iccell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21c-5-3-8-7-8-12a8 8 0 0116 0c0 5-3 9-8 12z"/><circle cx="12" cy="10" r="3"/></svg>分类</div>
+  <div class="iccell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-6-4-6 4z"/></svg>收藏</div>
+</div>
+<div class="note">现 UI 的 🏥📊🛡️📄 emoji 在 Windows 上渲染不一致且无法随主题变色。SDS 图标规范：单色线性、1.5px 描边、<b>stroke=currentColor</b>（颜色完全跟随文本令牌，深浅主题自动适配）、24×24 网格。R2 交付约 24 个内置图标 + 命名规范。</div>
+
+<div class="sub" style="margin-top:24px">
+  <b>怎么选</b>：回复「用 A / B / C / D」或组合（如「D 首屏 + B 列表」「C 工作台 + A 的全局搜索」——它们不互斥，A 可作为任何布局的 Ctrl+K 快速入口）。选定后 R2/R3 按新范式重构布局 + 图标系统落地 + 发版 v1.7.0。
+</div>
+</body>
+</html>
