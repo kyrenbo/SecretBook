@@ -14,22 +14,23 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from utils import design_tokens
 from utils.health_report import scan_password_health
 from utils.icon_manager import IconManager
-from utils.styles import StyleManager
+from utils.styles import StyleManager, ThemeManager
 
-# 健康分→文案与颜色
+# 健康分→文案与 SDS 颜色令牌键（色值由主题包定义）
 _SCORE_META = [
-    (80, '🟢 健康', '#27ae60'),
-    (50, '🟡 一般', '#f39c12'),
-    (0, '🔴 需要处理', '#e74c3c'),
+    (80, '🟢 健康', 'status.success'),
+    (50, '🟡 一般', 'status.warning'),
+    (0, '🔴 需要处理', 'status.danger'),
 ]
 
 
 def _score_meta(score: int):
-    for threshold, label, color in _SCORE_META:
+    for threshold, label, token_key in _SCORE_META:
         if score >= threshold:
-            return label, color
+            return label, token_key
     return _SCORE_META[-1][1:]
 
 
@@ -43,6 +44,11 @@ class HealthReportDialog(QDialog):
         self.apply_styles()
 
     def setup_ui(self):
+        theme = ThemeManager.current()
+        c = design_tokens.color
+        muted = c(theme, 'text.muted')
+        surface = c(theme, 'bg.canvas')
+        border = c(theme, 'border.strong')
         IconManager.set_window_icon(self)
         self.setWindowTitle('密码健康报告')
         self.setFixedSize(560, 640)
@@ -55,17 +61,18 @@ class HealthReportDialog(QDialog):
         title = QLabel('🏥 密码健康报告')
         title.setAlignment(Qt.AlignCenter)
         title.setFont(QFont('Microsoft YaHei', 15, QFont.Bold))
-        title.setStyleSheet('color: #2c3e50;')
+        title.setStyleSheet(f"color: {c(theme, 'text.secondary')};")
         layout.addWidget(title)
 
         # 总分卡片
         score = self.result['health_score']
-        label, color = _score_meta(score)
+        label, token_key = _score_meta(score)
         card = QLabel(
-            f'<div style="background:#f8f9fa; border:1px solid #e0e0e0; '
+            f'<div style="background:{surface}; border:1px solid {border}; '
             f'border-radius:10px; padding:14px;">'
-            f'<div style="color:{color}; font-size:26px; font-weight:bold;">{score} 分 · {label}</div>'
-            f'<div style="color:#6c757d; font-size:12px; margin-top:4px;">'
+            f'<div style="color:{c(theme, token_key)}; font-size:26px; font-weight:bold;">'
+            f'{score} 分 · {label}</div>'
+            f'<div style="color:{muted}; font-size:12px; margin-top:4px;">'
             f'共 {self.result["total"]} 条记录 · '
             f'{len(self.result["weak"])} 条弱密码 · '
             f'{len(self.result["reused"])} 组复用'
@@ -84,7 +91,8 @@ class HealthReportDialog(QDialog):
         if not self.result['weak'] and not self.result['reused'] and not self.result['stale']:
             empty = QLabel('🎉 太棒了！没有发现弱密码或复用问题。')
             empty.setAlignment(Qt.AlignCenter)
-            empty.setStyleSheet('color: #27ae60; font-size: 14px; padding: 30px;')
+            empty.setStyleSheet(
+                f"color: {c(theme, 'status.success')}; font-size: 14px; padding: 30px;")
             content_layout.addWidget(empty)
         else:
             if self.result['stale']:
@@ -92,12 +100,13 @@ class HealthReportDialog(QDialog):
                 for entry, age in self.result['stale']:
                     row = QLabel(
                         f'<b>{entry.get("website", "")}</b> · {entry.get("username", "")}'
-                        f'<div style="color:#7f8c8d; font-size:11px;">'
+                        f'<div style="color:{muted}; font-size:11px;">'
                         f'已使用 {age} 天——长期不换的密码泄露风险随时间累积</div>')
                     row.setWordWrap(True)
                     row.setStyleSheet(
-                        'background:#f4f6f7; border:1px solid #bdc3c7;'
-                        'border-radius:6px; padding:8px;')
+                        f'background:{c(theme, "status.info.soft")};'
+                        f' border:1px solid {c(theme, "border.subtle")};'
+                        f' border-radius:6px; padding:8px;')
                     content_layout.addWidget(row)
 
             if self.result['weak']:
@@ -105,14 +114,15 @@ class HealthReportDialog(QDialog):
                 for entry, strength in self.result['weak']:
                     row = QLabel(
                         f'<b>{entry.get("website", "")}</b> · {entry.get("username", "")}'
-                        f'<div style="color:#e74c3c; font-size:11px;">'
+                        f'<div style="color:{c(theme, "status.danger")}; font-size:11px;">'
                         f'强度：{strength["label"]}（熵约 {strength["entropy"]} bit）'
                         f'{"；" + "；".join(strength["suggestions"][:1]) if strength["suggestions"] else ""}'
                         f'</div>')
                     row.setWordWrap(True)
                     row.setStyleSheet(
-                        'background:#fdf0ef; border:1px solid #f5b7b1;'
-                        'border-radius:6px; padding:8px;')
+                        f'background:{c(theme, "status.danger.soft")};'
+                        f' border:1px solid {c(theme, "status.danger")};'
+                        f' border-radius:6px; padding:8px;')
                     content_layout.addWidget(row)
 
             if self.result['reused']:
@@ -122,11 +132,12 @@ class HealthReportDialog(QDialog):
                     sites = '、'.join({e.get('website', '') for e in group['entries']})
                     row = QLabel(
                         f'{tag} · {len(group["entries"])} 条共用同一密码'
-                        f'<div style="color:#6c757d; font-size:11px;">涉及：{sites}</div>')
+                        f'<div style="color:{muted}; font-size:11px;">涉及：{sites}</div>')
                     row.setWordWrap(True)
                     row.setStyleSheet(
-                        'background:#fef9e7; border:1px solid #f7dc6f;'
-                        'border-radius:6px; padding:8px;')
+                        f'background:{c(theme, "status.warning.soft")};'
+                        f' border:1px solid {c(theme, "status.warning")};'
+                        f' border-radius:6px; padding:8px;')
                     content_layout.addWidget(row)
 
         content_layout.addStretch()
@@ -144,7 +155,9 @@ class HealthReportDialog(QDialog):
     def _section_header(self, text: str) -> QLabel:
         header = QLabel(text)
         header.setFont(QFont('Microsoft YaHei', 12, QFont.Bold))
-        header.setStyleSheet('color: #2c3e50; margin-top: 4px;')
+        header.setStyleSheet(
+            f"color: {design_tokens.color(ThemeManager.current(), 'text.secondary')};"
+            'margin-top: 4px;')
         return header
 
     def apply_styles(self):

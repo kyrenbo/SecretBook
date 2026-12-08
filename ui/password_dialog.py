@@ -18,13 +18,23 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from utils import design_tokens
 from utils.icon_manager import IconManager
 from utils.password_tools import GeneratorHistory, evaluate_strength, generate_password
-from utils.styles import StyleManager
+from utils.styles import StyleManager, ThemeManager
 
-# 强度条配色（与 styles.py 的信号灯体系一致）
-_STRENGTH_COLORS = ['#e74c3c', '#e67e22', '#f1c40f', '#2ecc71', '#27ae60']
+# 强度条配色：score(0-4) → SDS 令牌键（红→橙黄→绿→墨绿渐进；1/2 档同为
+# warning，档位差异由 label 文本区分）
+_STRENGTH_TOKEN_KEYS = [
+    'status.danger', 'status.warning', 'status.warning',
+    'status.success', 'accent.base',
+]
 _STRENGTH_WIDTHS = [20, 40, 60, 80, 100]  # 占满条的百分比
+
+
+def _c(key: str) -> str:
+    """当前主题下的令牌色值（表单 label 内联简写）"""
+    return design_tokens.color(ThemeManager.current(), key)
 
 
 class StrengthMeter(QWidget):
@@ -58,11 +68,13 @@ class StrengthMeter(QWidget):
         """根据密码刷新强度显示；工具提示展示改进建议"""
         result = evaluate_strength(password)
         score = result['score']
-        color = _STRENGTH_COLORS[score]
+        theme = ThemeManager.current()
+        color = design_tokens.color(theme, _STRENGTH_TOKEN_KEYS[score])
+        track = design_tokens.color(theme, 'border.subtle')
         width_pct = _STRENGTH_WIDTHS[score] if password else 0
 
         self._bar.setText(
-            f'<div style="background:#e0e0e0; border-radius:3px; height:6px;">'
+            f'<div style="background:{track}; border-radius:3px; height:6px;">'
             f'<div style="background:{color}; border-radius:3px; height:6px; '
             f'width:{width_pct}%;"></div></div>')
         self._label.setText(result['label'] if password else '')
@@ -101,7 +113,8 @@ class PasswordGeneratorDialog(QDialog):
         title = QLabel('🔐 生成强密码')
         title.setAlignment(Qt.AlignCenter)
         title.setFont(QFont('Microsoft YaHei', 14, QFont.Bold))
-        title.setStyleSheet('color: #2c3e50;')
+        title.setStyleSheet(
+            f"color: {design_tokens.color(ThemeManager.current(), 'text.secondary')};")
         layout.addWidget(title)
 
         # 预览行
@@ -290,7 +303,7 @@ class PasswordDialog(QDialog):
         title = QLabel('添加新密码' if not self.password_data else '编辑密码')
         title.setAlignment(Qt.AlignCenter)
         title.setFont(QFont('Microsoft YaHei', 16, QFont.Bold))
-        title.setStyleSheet("color: #2c3e50; margin-bottom: 10px;")
+        title.setStyleSheet(f"color: {_c('text.secondary')}; margin-bottom: 10px;")
         layout.addWidget(title)
 
         # 表单
@@ -298,9 +311,9 @@ class PasswordDialog(QDialog):
         form_layout.setSpacing(5)
 
         # 网站/应用 (必填)
-        website_label = QLabel('<span style="color: red;">*</span>网站/应用: ')
+        website_label = QLabel(f'<span style="color: {_c("status.danger")};">*</span>网站/应用: ')
         website_label.setFont(QFont('Microsoft YaHei', 12))
-        website_label.setStyleSheet("color: #34495e; font-weight: 500;")
+        website_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
 
         self.website_edit = QLineEdit()
         self.website_edit.setPlaceholderText('如：百度、QQ、微信等（必填）')
@@ -309,7 +322,7 @@ class PasswordDialog(QDialog):
         # 分类
         category_label = QLabel('分类:')
         category_label.setFont(QFont('Microsoft YaHei', 12))
-        category_label.setStyleSheet("color: #34495e; font-weight: 500;")
+        category_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
 
         self.category_combo = QComboBox()
         self.category_combo.setEditable(True)  # 允许用户输入自定义分类
@@ -320,18 +333,18 @@ class PasswordDialog(QDialog):
         form_layout.addRow(category_label, self.category_combo)
 
         # 用户名 (必填)
-        username_label = QLabel('<span style="color: red;">*</span>账号: ')
+        username_label = QLabel(f'<span style="color: {_c("status.danger")};">*</span>账号: ')
         username_label.setFont(QFont('Microsoft YaHei', 12))
-        username_label.setStyleSheet("color: #34495e; font-weight: 500;")
+        username_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
 
         self.username_edit = QLineEdit()
         self.username_edit.setPlaceholderText('用户名、电话或邮箱（必填）')
         form_layout.addRow(username_label, self.username_edit)
 
         # 密码 (必填)：输入框 + 显示/隐藏 + 生成
-        password_label = QLabel('<span style="color: red;">*</span>密码: ')
+        password_label = QLabel(f'<span style="color: {_c("status.danger")};">*</span>密码: ')
         password_label.setFont(QFont('Microsoft YaHei', 12))
-        password_label.setStyleSheet("color: #34495e; font-weight: 500;")
+        password_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
 
         self.password_edit = QLineEdit()
         self.password_edit.setEchoMode(QLineEdit.Password)
@@ -360,7 +373,7 @@ class PasswordDialog(QDialog):
         # TOTP 密钥（可选）
         totp_label = QLabel('两步验证密钥:')
         totp_label.setFont(QFont('Microsoft YaHei', 12))
-        totp_label.setStyleSheet("color: #34495e; font-weight: 500;")
+        totp_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
 
         self.totp_edit = QLineEdit()
         self.totp_edit.setPlaceholderText('Base32 密钥（可选，如 JBSWY3DPEHPK3PXP）')
@@ -369,7 +382,7 @@ class PasswordDialog(QDialog):
         # 网址
         url_label = QLabel('网址:')
         url_label.setFont(QFont('Microsoft YaHei', 12))
-        url_label.setStyleSheet("color: #34495e; font-weight: 500;")
+        url_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
 
         self.url_edit = QLineEdit()
         self.url_edit.setPlaceholderText('网站地址（可选）')
@@ -380,7 +393,7 @@ class PasswordDialog(QDialog):
         # 备注
         notes_label = QLabel('备注:')
         notes_label.setFont(QFont('Microsoft YaHei', 12))
-        notes_label.setStyleSheet("color: #34495e; font-weight: 500;")
+        notes_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
 
         self.notes_edit = QTextEdit()
         self.notes_edit.setPlaceholderText('备注信息（可选）')
