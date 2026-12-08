@@ -82,6 +82,36 @@
 </div>
 
 <div id="toast" class="toast hidden"></div>
+
+<!-- ═══ 新增/编辑模态表单 ═══ -->
+<div id="form-modal" class="quick hidden">
+  <div class="quick-card form-card">
+    <div class="form-head" id="form-title">新增密码</div>
+    <div class="form-body">
+      <label>网站 / 应用 <span class="req">*</span></label>
+      <input id="f-website" class="in" placeholder="如：GitHub">
+      <label>用户名 <span class="req">*</span></label>
+      <input id="f-username" class="in">
+      <label>密码 <span class="req">*</span></label>
+      <div class="pw-row">
+        <input id="f-password" class="in" type="password">
+        <button id="f-gen" class="btn ghost" title="生成强密码">🎲</button>
+      </div>
+      <div id="f-strength" class="strength-line"></div>
+      <label>网址</label>
+      <input id="f-url" class="in" placeholder="https://">
+      <label>分类</label>
+      <input id="f-category" class="in" placeholder="如：工作 / 社交 / 金融">
+      <label>备注</label>
+      <textarea id="f-notes" class="in" rows="2"></textarea>
+      <div id="form-err" class="login-msg"></div>
+    </div>
+    <div class="d-btns form-btns">
+      <button id="form-cancel" class="btn ghost">取消</button>
+      <button id="form-save" class="btn primary">保存</button>
+    </div>
+  </div>
+</div>
 <script src="app.js"></script>
 </body>
 </html>

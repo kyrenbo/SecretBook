@@ -38,6 +38,7 @@ def main():
             edge, f'--app={base_url}/index.html',
             f'--user-data-dir={profile}',
             '--no-first-run', '--no-default-browser-check',
+            '--disable-sync',   # Edge 同步推广弹窗会把整个应用盖住
             '--window-size=1180,740',
         ])
     else:
