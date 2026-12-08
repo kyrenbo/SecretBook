@@ -10,6 +10,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from utils import design_tokens
+from utils.styles import ThemeManager
+
 
 class PasswordTableWidget(QTableWidget):
     """密码表格组件"""
@@ -25,6 +28,7 @@ class PasswordTableWidget(QTableWidget):
         super().__init__(parent)
         self.setup_ui()
         self.apply_styles()
+        ThemeManager.on_change(lambda _theme: self.apply_styles())
 
     def setup_ui(self):
         """设置UI"""
@@ -63,40 +67,41 @@ class PasswordTableWidget(QTableWidget):
         header.resizeSection(7, 150)
 
     def apply_styles(self):
-        """应用样式"""
-        self.setStyleSheet("""
-            QTableWidget {
-                border: 1px solid #e0e0e0;
-                border-radius: 8px;
-                background-color: white;
-                gridline-color: #f0f0f0;
-                font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
-                font-size: 13px;
+        """应用样式（SDS 令牌驱动，主题切换时由 ThemeManager 回调重刷）"""
+        t = design_tokens.tokens(ThemeManager.current())
+        self.setStyleSheet(f"""
+            QTableWidget {{
+                border: 1px solid {t['border.strong']};
+                border-radius: {t['radius.md']};
+                background-color: {t['bg.surface']};
+                gridline-color: {t['border.subtle']};
+                font-family: {t['font.ui']};
+                font-size: {t['size.base']};
                 selection-background-color: transparent;
-            }
-            QTableWidget::item {
+            }}
+            QTableWidget::item {{
                 padding: 4px 12px;
-                border-bottom: 1px solid #f0f0f0;
+                border-bottom: 1px solid {t['border.subtle']};
                 min-height: 40px;
                 selection-background-color: transparent;
-            }
-            QTableWidget::item:selected {
+            }}
+            QTableWidget::item:selected {{
                 background-color: transparent;
                 color: inherit;
-            }
-            QTableWidget::item:focus {
+            }}
+            QTableWidget::item:focus {{
                 background-color: transparent;
                 outline: none;
-            }
-            QHeaderView::section {
-                background-color: #f8f9fa;
-                padding: 12px 10px;
+            }}
+            QHeaderView::section {{
+                background-color: {t['table.header.bg']};
+                padding: {t['space.3']} 10px;
                 border: none;
-                border-bottom: 2px solid #e0e0e0;
-                font-weight: 600;
-                color: #2c3e50;
+                border-bottom: 2px solid {t['border.strong']};
+                font-weight: {t['weight.bold']};
+                color: {t['text.secondary']};
                 min-height: 35px;
-            }
+            }}
         """)
 
     def update_data(self, passwords):
@@ -157,98 +162,44 @@ class PasswordTableWidget(QTableWidget):
         layout.setContentsMargins(4, 2, 4, 2)
         layout.setSpacing(2)
 
-        # 按钮样式
-        small_button_style = """
-            QPushButton {
-                border: none;
-                border-radius: 4px;
-                font-size: 11px;
-                font-weight: 500;
-                margin: 1px;
-                min-width: 28px;
-                min-height: 28px;
-            }
-        """
+        # 四按钮共用骨架，角色色走 SDS 令牌三态（info=复制 neutral=查看 success=编辑 danger=删除）
+        t = design_tokens.tokens(ThemeManager.current())
 
-        # 复制密码按钮
-        copy_btn = QPushButton('📋')
-        copy_btn.setToolTip('复制密码')
-        copy_btn.setFixedSize(32, 28)
-        copy_btn.setStyleSheet(small_button_style + """
-            QPushButton {
-                background-color: #17a2b8;
-                color: white;
-            }
-            QPushButton:hover {
-                background-color: #138496;
-                transform: translateY(-1px);
-            }
-            QPushButton:pressed {
-                background-color: #117a8b;
-            }
-        """)
-        copy_btn.clicked.connect(lambda: self.copy_password(password.get('password', '')))
-        layout.addWidget(copy_btn)
+        def styled_button(icon, tip, role, cb):
+            btn = QPushButton(icon)
+            btn.setToolTip(tip)
+            btn.setFixedSize(32, 28)
+            btn.setStyleSheet(f"""
+                QPushButton {{
+                    border: none;
+                    border-radius: {t['radius.sm']};
+                    font-size: 11px;
+                    font-weight: 500;
+                    margin: 1px;
+                    min-width: 28px;
+                    min-height: 28px;
+                    background-color: {t[role]};
+                    color: {t['text.inverse']};
+                }}
+                QPushButton:hover {{
+                    background-color: {t[role + '.hover']};
+                    transform: translateY(-1px);
+                }}
+                QPushButton:pressed {{
+                    background-color: {t[role + '.pressed']};
+                }}
+            """)
+            btn.clicked.connect(cb)
+            layout.addWidget(btn)
 
-        # 查看按钮
-        view_btn = QPushButton('👁️')
-        view_btn.setToolTip('查看密码')
-        view_btn.setFixedSize(32, 28)
-        view_btn.setStyleSheet(small_button_style + """
-            QPushButton {
-                background-color: #6c757d;
-                color: white;
-            }
-            QPushButton:hover {
-                background-color: #5a6268;
-                transform: translateY(-1px);
-            }
-            QPushButton:pressed {
-                background-color: #545b62;
-            }
-        """)
-        view_btn.clicked.connect(lambda: self.toggle_password_visibility(row))
-        layout.addWidget(view_btn)
-
-        # 编辑按钮
-        edit_btn = QPushButton('✏️')
-        edit_btn.setToolTip('编辑')
-        edit_btn.setFixedSize(32, 28)
-        edit_btn.setStyleSheet(small_button_style + """
-            QPushButton {
-                background-color: #28a745;
-                color: white;
-            }
-            QPushButton:hover {
-                background-color: #218838;
-                transform: translateY(-1px);
-            }
-            QPushButton:pressed {
-                background-color: #1e7e34;
-            }
-        """)
-        edit_btn.clicked.connect(lambda: self.password_edit_requested.emit(password))
-        layout.addWidget(edit_btn)
-
-        # 删除按钮
-        delete_btn = QPushButton('🗑️')
-        delete_btn.setToolTip('删除')
-        delete_btn.setFixedSize(32, 28)
-        delete_btn.setStyleSheet(small_button_style + """
-            QPushButton {
-                background-color: #dc3545;
-                color: white;
-            }
-            QPushButton:hover {
-                background-color: #c82333;
-                transform: translateY(-1px);
-            }
-            QPushButton:pressed {
-                background-color: #bd2130;
-            }
-        """)
-        delete_btn.clicked.connect(lambda: self.password_delete_requested.emit(password))
-        layout.addWidget(delete_btn)
+        styled_button('📋', '复制密码', 'status.info',
+                      lambda: self.copy_password(password.get('password', '')))
+        styled_button('👁️', '查看密码', 'neutral',
+                      lambda: self.toggle_password_visibility(row))
+        styled_button('✏️', '编辑', 'status.success',
+                      lambda: self.password_edit_requested.emit(password))
+        styled_button('🗑️', '删除', 'status.danger',
+                      lambda: self.password_delete_requested.emit(password))
 
         widget._entry_ref = password
         self.setCellWidget(row, 7, widget)

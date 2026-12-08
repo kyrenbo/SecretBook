@@ -12,8 +12,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from utils import design_tokens
 from utils.icon_manager import IconManager
-from utils.styles import StyleManager
+from utils.styles import StyleManager, ThemeManager
 from utils.totp import generate_totp, seconds_remaining
 
 # 展示字段（顺序即显示顺序）：key -> 中文标签
@@ -49,7 +50,8 @@ class EntryDetailDialog(QDialog):
         title = QLabel(f'🔍 {self.entry.get("website", "")}')
         title.setAlignment(Qt.AlignCenter)
         title.setFont(QFont('Microsoft YaHei', 15, QFont.Bold))
-        title.setStyleSheet('color: #2c3e50;')
+        title.setStyleSheet(
+            f"color: {design_tokens.color(ThemeManager.current(), 'text.secondary')};")
         layout.addWidget(title)
 
         # 字段区（滚动容器，备注长也不挤）
@@ -77,7 +79,9 @@ class EntryDetailDialog(QDialog):
 
         # 底部：复制提示 + 关闭
         self.status_hint = QLabel('')
-        self.status_hint.setStyleSheet('color: #27ae60; font-size: 12px;')
+        self.status_hint.setStyleSheet(
+            f"color: {design_tokens.color(ThemeManager.current(), 'status.success')};"
+            'font-size: 12px;')
         layout.addWidget(self.status_hint)
         btn_row = QHBoxLayout()
         btn_row.addStretch()
@@ -88,10 +92,14 @@ class EntryDetailDialog(QDialog):
 
     def _totp_row(self, secret: str) -> QFrame:
         """TOTP 验证码行：实时刷新 + 倒计时进度 + 复制按钮"""
+        theme = ThemeManager.current()
+        info = design_tokens.color(theme, 'status.info')
+        info_deep = design_tokens.color(theme, 'status.info.pressed')
         frame = QFrame()
         frame.setStyleSheet(
-            'QFrame { background: #eaf4fb; border: 1px solid #aed6f1;'
-            ' border-radius: 6px; }')
+            f"QFrame {{ background: {design_tokens.color(theme, 'status.info.soft')};"
+            f" border: 1px solid {design_tokens.color(theme, 'border.subtle')};"
+            f" border-radius: {design_tokens.color(theme, 'radius.sm')}; }}")
         row = QHBoxLayout(frame)
         row.setContentsMargins(12, 8, 12, 8)
         row.setSpacing(10)
@@ -99,13 +107,13 @@ class EntryDetailDialog(QDialog):
         label_widget = QLabel('验证码')
         label_widget.setFixedWidth(70)
         label_widget.setStyleSheet(
-            'color: #2874a6; font-size: 12px; border: none; background: transparent;')
+            f'color: {info}; font-size: 12px; border: none; background: transparent;')
         row.addWidget(label_widget)
 
         self._totp_value = QLabel('------')
         self._totp_value.setFont(QFont('Consolas', 13, QFont.Bold))
         self._totp_value.setStyleSheet(
-            'color: #21618c; letter-spacing: 2px; border: none; background: transparent;')
+            f'color: {info_deep}; letter-spacing: 2px; border: none; background: transparent;')
         row.addWidget(self._totp_value, stretch=1)
 
         self._totp_bar = QLabel('')
@@ -118,14 +126,20 @@ class EntryDetailDialog(QDialog):
         row.addWidget(copy_btn)
 
         def refresh():
+            theme = ThemeManager.current()
             remaining = seconds_remaining()
             code = generate_totp(secret)
             self._totp_value.setText(f'{code[:3]} {code[3:]}')
             width = int(remaining / 30 * 70)
-            color = '#2ecc71' if remaining > 10 else ('#f39c12' if remaining > 5 else '#e74c3c')
+            c = design_tokens.color
+            color = (c(theme, 'status.success') if remaining > 10
+                     else (c(theme, 'status.warning') if remaining > 5
+                           else c(theme, 'status.danger')))
             self._totp_bar.setText(
-                f'<div style="background:#d5e8f7; border-radius:2px; height:5px; width:70px;">'
-                f'<div style="background:{color}; border-radius:2px; height:5px; width:{width}px;">'
+                f'<div style="background:{c(theme, "status.info.soft")};'
+                f' border-radius:2px; height:5px; width:70px;">'
+                f'<div style="background:{color}; border-radius:2px;'
+                f' height:5px; width:{width}px;">'
                 f'</div></div>')
 
         refresh()
@@ -136,10 +150,12 @@ class EntryDetailDialog(QDialog):
 
     def _field_row(self, label: str, key: str, value: str) -> QFrame:
         """单字段行：标签 + 值（密码默认打码）+ 复制按钮"""
+        theme = ThemeManager.current()
         frame = QFrame()
         frame.setStyleSheet(
-            'QFrame { background: #f8f9fa; border: 1px solid #e0e0e0;'
-            ' border-radius: 6px; }')
+            f"QFrame {{ background: {design_tokens.color(theme, 'bg.canvas')};"
+            f" border: 1px solid {design_tokens.color(theme, 'border.strong')};"
+            f" border-radius: {design_tokens.color(theme, 'radius.sm')}; }}")
         row = QHBoxLayout(frame)
         row.setContentsMargins(12, 8, 12, 8)
         row.setSpacing(10)
@@ -147,7 +163,8 @@ class EntryDetailDialog(QDialog):
         label_widget = QLabel(label)
         label_widget.setFixedWidth(70)
         label_widget.setStyleSheet(
-            'color: #6c757d; font-size: 12px; border: none; background: transparent;')
+            f'color: {design_tokens.color(theme, "text.muted")};'
+            'font-size: 12px; border: none; background: transparent;')
         row.addWidget(label_widget)
 
         display = value
@@ -157,7 +174,8 @@ class EntryDetailDialog(QDialog):
         value_widget.setWordWrap(key == 'notes')
         value_widget.setTextInteractionFlags(Qt.TextSelectableByMouse)
         value_widget.setStyleSheet(
-            'color: #2c3e50; font-size: 13px; border: none; background: transparent;')
+            f'color: {design_tokens.color(theme, "text.secondary")};'
+            'font-size: 13px; border: none; background: transparent;')
         row.addWidget(value_widget, stretch=1)
 
         if key == 'password' and value:
