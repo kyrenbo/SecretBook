@@ -32,7 +32,7 @@ class AppHTTPServer(ThreadingHTTPServer):
 
 
 class _Handler(BaseHTTPRequestHandler):
-    server: 'AppHTTPServer'
+    server: AppHTTPServer
 
     def log_message(self, fmt, *args):
         pass
@@ -118,7 +118,7 @@ class _Handler(BaseHTTPRequestHandler):
             return self._json({'error': str(e)}, 401)
         except TypeError as e:
             return self._json({'error': f'参数错误: {e}'}, 400)
-        except Exception as e:   # noqa: BLE001 —— API 出口兜底
+        except Exception as e:
             return self._json({'error': f'{type(e).__name__}: {e}'}, 500)
 
 
@@ -130,7 +130,7 @@ def start_server(bridge: Bridge) -> tuple[str, AppHTTPServer]:
     return f'http://127.0.0.1:{port}', server
 
 
-def watchdog(server: 'AppHTTPServer', grace_sec: float = 15.0):
+def watchdog(server: AppHTTPServer, grace_sec: float = 15.0):
     """前端心跳停止（窗口被关）→ 进程退出。首次心跳前不计时。"""
     while server.last_beat is None:
         time.sleep(0.5)

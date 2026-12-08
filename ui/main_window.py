@@ -249,7 +249,6 @@ class MainWindow(QMainWindow):
         v.addWidget(logo, alignment=Qt.AlignHCenter)
         v.addSpacing(10)
 
-        from ui.icons import icon_svg
         fg = pack['text.secondary']
         entries = [
             ('条目', 'list', True),
