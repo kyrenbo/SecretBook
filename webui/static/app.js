@@ -2,8 +2,42 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-let api = null;   // pywebviewready 后注入
 let STATE = { items: [], currentId: null, filter: '', totpTimer: null };
+
+// 本地 JSON API 传输层（fetch → Python 后端；替代 pywebview 桥）
+async function call(method, payload) {
+  const r = await fetch('/api/' + method, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload || {}),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+  return data;
+}
+const api = {
+  login: (username, password) => call('login', { username, password }),
+  logout: () => call('logout'),
+  list_passwords: () => call('list_passwords'),
+  get_entry: (id) => call('get_entry', { entry_id: id }),
+  copy_field: (id, field) => call('copy_field', { entry_id: id, field }),
+  totp_code: (id) => call('totp_code', { entry_id: id }),
+  health_scan: () => call('health_scan'),
+  seclog_tail: () => call('seclog_tail'),
+};
+setInterval(() => api.heartbeat().catch(() => {}), 3000);
+
+// ?demo=1：自动登录演示流（视觉验收用；正式入口不带参数不受影响）
+if (new URLSearchParams(location.search).get('demo') === '1') {
+  setTimeout(async () => {
+    await api.login('selftest', 'Str0ng!Pass');
+    await loadEntries();
+    setTimeout(() => {
+      const rows = document.querySelectorAll('#entry-list .entry-row');
+      if (rows[1]) rows[1].click();
+    }, 300);
+  }, 200);
+}
 
 /* ═══ 通用 ═══ */
 function toast(msg) {
@@ -25,13 +59,6 @@ function switchPage(name) {
 }
 
 /* ═══ 登录 ═══ */
-function init() {
-  api = window.pywebview.api;
-  api.ui_ready_ack();   // 通知 Python：JS 初始化完成（替代不可靠的 loaded 事件）
-}
-if (window.pywebview && window.pywebview.api) { init(); }
-else { window.addEventListener('pywebviewready', init); }
-
 $('login-btn').onclick = async () => {
   if (!api) return;
   const r = await api.login($('login-user').value, $('login-pass').value);

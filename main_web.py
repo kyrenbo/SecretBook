@@ -1,29 +1,49 @@
-"""SecretBook Web UI 入口——pywebview 窗口（本地渲染，零网络服务）。"""
+"""SecretBook Web UI 入口——本地服务 + Edge --app 窗口（零 pywebview）。"""
+import os
+import subprocess
 import sys
+import tempfile
+import threading
 from pathlib import Path
-
-import webview
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from webui.bridge import Bridge   # noqa: E402
-from webui.server import serve_static   # noqa: E402
+from webui.server import start_server, watchdog   # noqa: E402
+
+EDGE_CANDIDATES = (
+    r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
+    r'C:\Program Files\Microsoft\Edge\Application\msedge.exe',
+)
+
+
+def find_edge() -> str | None:
+    for c in EDGE_CANDIDATES:
+        if os.path.exists(c):
+            return c
+    return None
 
 
 def main():
     bridge = Bridge()
-    base_url, _server = serve_static()   # 本地 HTTP：绕过 WebView2 file:// 挂起
-    window = webview.create_window(
-        'SecretBook 密码本',
-        url=base_url + '/index.html',
-        js_api=bridge,
-        width=1160, height=720,
-        min_size=(960, 620),
-        background_color='#0e1116',
-    )
-    bridge.window = window
-    # 开发期可加 debug=True；生产关闭（禁右键菜单/开发者工具）
-    webview.start(debug=False)
+    base_url, server = start_server(bridge)
+
+    threading.Thread(target=watchdog, args=(server,), daemon=True).start()
+
+    edge = find_edge()
+    if edge:
+        # --app 模式：无地址栏独立窗口 + 独立临时配置（不污染用户浏览器）
+        profile = tempfile.mkdtemp(prefix='secretbook-edge-')
+        subprocess.Popen([
+            edge, f'--app={base_url}/index.html',
+            f'--user-data-dir={profile}',
+            '--no-first-run', '--no-default-browser-check',
+            '--window-size=1180,740',
+        ])
+    else:
+        print('未找到 Edge，请在浏览器打开:', base_url)
+
+    server.serve_forever()   # 心跳看门狗在窗口关闭后负责退出进程
 
 
 if __name__ == '__main__':
