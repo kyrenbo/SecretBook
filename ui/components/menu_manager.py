@@ -1,6 +1,9 @@
 from PySide6.QtCore import QObject, QSettings, Signal
 from PySide6.QtGui import QAction, QActionGroup
 
+from utils import design_tokens
+from utils.styles import ThemeManager
+
 
 class MenuManager(QObject):
     """菜单管理器"""
@@ -172,36 +175,37 @@ class MenuManager(QObject):
 
     def apply_menu_styles(self, menubar):
         """应用菜单样式"""
-        menubar.setStyleSheet("""
-            QMenuBar {
-                background-color: #ffffff;
-                color: #2c3e50;
-                border-bottom: 1px solid #e0e0e0;
-                font-size: 13px;
-                font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
+        t = design_tokens.tokens(ThemeManager.current())
+        menubar.setStyleSheet(f"""
+            QMenuBar {{
+                background-color: {t['bg.surface']};
+                color: {t['text.secondary']};
+                border-bottom: 1px solid {t['border.strong']};
+                font-size: {t['size.base']};
+                font-family: {t['font.ui']};
                 padding: 5px;
-            }
-            QMenuBar::item {
+            }}
+            QMenuBar::item {{
                 padding: 8px 12px;
                 margin: 2px;
-                border-radius: 4px;
-            }
-            QMenuBar::item:selected {
-                background-color: #f0f0f0;
-            }
-            QMenu {
-                background-color: #ffffff;
-                border: 1px solid #e0e0e0;
-                border-radius: 6px;
+                border-radius: {t['radius.sm']};
+            }}
+            QMenuBar::item:selected {{
+                background-color: {t['menu.hover']};
+            }}
+            QMenu {{
+                background-color: {t['menu.bg']};
+                border: 1px solid {t['border.strong']};
+                border-radius: {t['radius.sm']};
                 padding: 5px;
-            }
-            QMenu::item {
+            }}
+            QMenu::item {{
                 padding: 6px 15px;
-                border-radius: 4px;
-            }
-            QMenu::item:selected {
-                background-color: #f0f0f0;
-            }
+                border-radius: {t['radius.sm']};
+            }}
+            QMenu::item:selected {{
+                background-color: {t['menu.hover']};
+            }}
         """)
 
     def create_file_menu(self, menubar):
