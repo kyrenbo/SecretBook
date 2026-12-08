@@ -298,16 +298,17 @@ class MainWindow(QMainWindow):
             self.setWindowTitle(f'🔐 密码本 - {self.data_manager.current_user}')
 
     def setup_status_bar(self):
-        """设置状态栏"""
+        """设置状态栏（SDS 令牌驱动）"""
         self.statusBar().showMessage('就绪')
-        self.statusBar().setStyleSheet("""
-            QStatusBar {
-                background-color: #f8f9fa;
-                color: #6c757d;
-                border-top: 1px solid #e0e0e0;
-                font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
-                padding: 8px;
-            }
+        t = design_tokens.tokens(ThemeManager.current())
+        self.statusBar().setStyleSheet(f"""
+            QStatusBar {{
+                background-color: {t['bg.canvas']};
+                color: {t['text.muted']};
+                border-top: 1px solid {t['border.strong']};
+                font-family: {t['font.ui']};
+                padding: {t['space.2']};
+            }}
         """)
 
     def connect_signals(self):
