@@ -1,5 +1,7 @@
 """SDS 设计系统测试——令牌完整性/QSS 纯净度/兼容层/切换（防回归生命线）"""
 import re
+from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -130,3 +132,34 @@ class TestInstantSwitch:
         dark = global_qss('dark')
         assert light != dark
         ThemeManager.set_active('light')   # 还原默认
+
+
+class TestNoHardcodedColors:
+    """R4 令牌迁移守口：名单内 UI 文件必须保持零硬编码 hex（每迁一个文件加一行名单）"""
+
+    MIGRATED: ClassVar[list[str]] = [
+        'ui/components/password_table.py',
+        'ui/detail_dialog.py',
+        'ui/main_window.py',
+    ]
+    HEX_RE = re.compile(r'#[0-9a-fA-F]{6}\b')
+
+    def test_migrated_files_are_token_pure(self):
+        root = Path(__file__).resolve().parent.parent
+        offenders = []
+        for rel in self.MIGRATED:
+            text = (root / rel).read_text(encoding='utf-8')
+            hits = self.HEX_RE.findall(text)
+            if hits:
+                offenders.append(f'{rel}: {len(hits)} 处 {hits[:3]}')
+        assert not offenders, f'已迁移文件又混入硬编码色值: {offenders}'
+
+    def test_new_status_keys_present_in_all_themes(self):
+        """状态色三态 + 中性族必须逐主题定义（validate 全键校验之外的重点守护）"""
+        new_keys = [k for k in COLOR_KEYS if k.startswith('neutral')
+                    or (('.hover' in k or '.pressed' in k)
+                        and k.startswith('status.'))]
+        assert len(new_keys) == 11
+        for theme in THEMES:
+            for key in new_keys:
+                assert key in THEMES[theme], f'{theme} 缺 {key}'
