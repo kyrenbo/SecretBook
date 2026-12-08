@@ -45,7 +45,7 @@ class DetailPanelWidget(QWidget):
         self._layout.setContentsMargins(16, 14, 16, 14)
         self._layout.setSpacing(10)
 
-        self._show_empty()
+        self.show_empty()
 
     # ---------- 令牌助手 ----------
 
