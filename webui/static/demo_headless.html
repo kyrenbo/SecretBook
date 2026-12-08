@@ -30,23 +30,26 @@ body { background:var(--canvas); color:var(--text-pri); font-size:13px; overflow
 
 /* ═══ 登录 ═══ */
 .login-view { height:100vh; display:flex; align-items:center; justify-content:center; }
-.login-card { width:340px; text-align:center; background:var(--surface);
-  border:1px solid var(--bd-sub); border-radius:16px; padding:38px 34px; }
-.login-logo { width:52px; height:52px; margin:0 auto 12px; border-radius:14px;
+.login-card { width:360px; text-align:center; background:var(--surface);
+  border:1px solid var(--bd-sub); border-radius:16px; padding:40px 36px 32px; }
+.login-logo { width:52px; height:52px; margin:0 auto 14px; border-radius:14px;
   background:linear-gradient(135deg,#3aa564,#1e7a46); color:#08130c;
   font-size:24px; font-weight:800; line-height:52px; }
 .login-title { font-size:17px; font-weight:700; }
-.login-sub { font-size:11px; color:var(--text-mut); margin:4px 0 20px; }
+.login-sub { font-size:11px; color:var(--text-mut); margin:5px 0 24px; }
 .login-card label { display:block; text-align:left; font-size:11px;
-  color:var(--text-mut); margin:10px 0 4px; }
-.in { width:100%; padding:9px 12px; font-size:13px; border-radius:9px;
-  background:var(--canvas); border:1.5px solid var(--bd-s); color:var(--text-pri); outline:none; }
-.in:focus { border:2px solid var(--accent); padding:8px 11px; }
-.btn { border:none; border-radius:9px; padding:9px 18px; font-size:12.5px;
-  font-weight:600; cursor:pointer; color:var(--text-pri); background:var(--raised); }
+  color:var(--text-mut); margin:14px 0 6px; }
+.in { width:100%; padding:10px 12px; font-size:13px; border-radius:9px;
+  background:var(--canvas); border:1.5px solid var(--bd-s); color:var(--text-pri); outline:none;
+  transition:border-color 180ms ease-in-out; }
+.in:focus { border:2px solid var(--accent); padding:9px 11px; }
+.btn { border:none; border-radius:9px; padding:10px 18px; font-size:13px;
+  font-weight:600; cursor:pointer; color:var(--text-pri); background:var(--raised);
+  transition:background-color 180ms ease-in-out; }
 .btn.primary { background:var(--accent); color:var(--accent-on); }
 .btn.primary:hover { background:var(--accent-h); }
-.btn.block { width:100%; margin-top:14px; }
+/* 登录页整宽按钮：HTML 类名是 btn-block（连字符），选择器必须一致 */
+.btn-block { width:100%; margin-top:18px; padding:11px 18px; font-size:13.5px; }
 .btn.ghost { background:transparent; border:1.5px solid var(--bd-s); }
 .btn.danger { background:var(--danger-soft); color:var(--danger); }
 .login-msg { font-size:11px; color:var(--danger); margin-top:10px; min-height:14px; }
@@ -253,19 +256,72 @@ window.pywebview = { api: {
     {id:3, website:'QQ 邮箱', username:'ren@qq', category:'邮箱', url:'', notes:'', has_totp:false, strength:61, strength_label:'中'},
     {id:4, website:'微博', username:'@ren', category:'社交', url:'', notes:'很久没换密码了', has_totp:false, strength:34, strength_label:'弱'},
   ], total:4}),
-  get_entry: async (id) => ({id, website:'招商银行', username:'ren01', password:'Bank#2026x', url:'https://cmbchina.com', notes:'工资卡主账号', category:'金融', has_totp:true, strength:88}),
+  get_entry: (p) => ({id:p.entry_id, website:'招商银行', username:'ren01', password:'Bank#2026x', url:'https://cmbchina.com', notes:'工资卡主账号', category:'金融', has_totp:true, strength:88}),
   copy_field: () => ({ok:true, message:'已复制'}),
   totp_code: () => ({code:'703 122', remaining:18}),
   health_scan: () => ({total:24, health_score:78, weak_count:3, weak:[{id:4,website:'微博',score:34}], stale:[{id:3,website:'QQ 邮箱',username:'ren@qq'}], reused_count:1, totp_count:11}),
   seclog_tail: () => ({items:[{time:'12-08 09:41',event:'login',detail:'登录 selftest'},{time:'12-08 09:40',event:'copy_password',detail:'复制 GitHub 密码'}]}),
+  heartbeat: () => ({ok:true}),
 }}};
+</script>
+<script>
+/* fetch 垫片：/api/* 拦截到同步 mock（file:// 无服务器也能整站跑） */
+(function () {
+  const realFetch = window.fetch;
+  window.fetch = function (input, init) {
+    const url = typeof input === 'string' ? input : input.url;
+    if (url.startsWith('/api/')) {
+      const name = url.slice(5).split('?')[0];
+      const payload = init && init.body ? JSON.parse(init.body) : {};
+      const handler = window.pywebview.api[name];
+      const result = handler ? handler(payload) : { error: 'unknown api: ' + name };
+      return Promise.resolve(new Response(JSON.stringify(result),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    }
+    return realFetch(input, init);
+  };
+})();
 </script>
 <script>/* SecretBook Web UI——pywebview 桥调用层 */
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-let api = null;   // pywebviewready 后注入
 let STATE = { items: [], currentId: null, filter: '', totpTimer: null };
+
+// 本地 JSON API 传输层（fetch → Python 后端；替代 pywebview 桥）
+async function call(method, payload) {
+  const r = await fetch('/api/' + method, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload || {}),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+  return data;
+}
+const api = {
+  login: (username, password) => call('login', { username, password }),
+  logout: () => call('logout'),
+  list_passwords: () => call('list_passwords'),
+  get_entry: (id) => call('get_entry', { entry_id: id }),
+  copy_field: (id, field) => call('copy_field', { entry_id: id, field }),
+  totp_code: (id) => call('totp_code', { entry_id: id }),
+  health_scan: () => call('health_scan'),
+  seclog_tail: () => call('seclog_tail'),
+};
+setInterval(() => api.heartbeat().catch(() => {}), 3000);
+
+// ?demo=1：自动登录演示流（视觉验收用；正式入口不带参数不受影响）
+if (new URLSearchParams(location.search).get('demo') === '1') {
+  setTimeout(async () => {
+    await api.login('selftest', 'Str0ng!Pass');
+    await loadEntries();
+    setTimeout(() => {
+      const rows = document.querySelectorAll('#entry-list .entry-row');
+      if (rows[1]) rows[1].click();
+    }, 300);
+  }, 200);
+}
 
 /* ═══ 通用 ═══ */
 function toast(msg) {
@@ -287,13 +343,6 @@ function switchPage(name) {
 }
 
 /* ═══ 登录 ═══ */
-function init() {
-  api = window.pywebview.api;
-  api.ui_ready_ack();   // 通知 Python：JS 初始化完成（替代不可靠的 loaded 事件）
-}
-if (window.pywebview && window.pywebview.api) { init(); }
-else { window.addEventListener('pywebviewready', init); }
-
 $('login-btn').onclick = async () => {
   if (!api) return;
   const r = await api.login($('login-user').value, $('login-pass').value);
@@ -536,14 +585,17 @@ window.notify = (msg) => toast(msg);
 /* ═══ 新增（R2 完整表单；当前占位） ═══ */
 $('add-btn').onclick = () => toast('R2：新增表单（开发中）');
 </script><script>
-// 同步预登录（mock 同步返回 → app.js 的 await 走微任务，立即完成）
+window.onerror = function(m, s, l) {
+  var el = document.getElementById('login-msg');
+  if (el) el.textContent = 'JSERR: ' + m + ' @' + l;
+};
 document.getElementById('view-login').classList.add('hidden');
 document.getElementById('view-main').classList.remove('hidden');
 loadEntries();
 setTimeout(() => {
   const rows = document.querySelectorAll('#entry-list .entry-row');
   if (rows[1]) rows[1].click();
-}, 300);
+}, 400);
 </script>
 </body>
 </html>

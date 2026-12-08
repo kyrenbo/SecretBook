@@ -24,6 +24,7 @@ const api = {
   totp_code: (id) => call('totp_code', { entry_id: id }),
   health_scan: () => call('health_scan'),
   seclog_tail: () => call('seclog_tail'),
+  heartbeat: () => call('heartbeat'),
 };
 setInterval(() => api.heartbeat().catch(() => {}), 3000);
 

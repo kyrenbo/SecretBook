@@ -25,23 +25,26 @@ body { background:var(--canvas); color:var(--text-pri); font-size:13px; overflow
 
 /* ═══ 登录 ═══ */
 .login-view { height:100vh; display:flex; align-items:center; justify-content:center; }
-.login-card { width:340px; text-align:center; background:var(--surface);
-  border:1px solid var(--bd-sub); border-radius:16px; padding:38px 34px; }
-.login-logo { width:52px; height:52px; margin:0 auto 12px; border-radius:14px;
+.login-card { width:360px; text-align:center; background:var(--surface);
+  border:1px solid var(--bd-sub); border-radius:16px; padding:40px 36px 32px; }
+.login-logo { width:52px; height:52px; margin:0 auto 14px; border-radius:14px;
   background:linear-gradient(135deg,#3aa564,#1e7a46); color:#08130c;
   font-size:24px; font-weight:800; line-height:52px; }
 .login-title { font-size:17px; font-weight:700; }
-.login-sub { font-size:11px; color:var(--text-mut); margin:4px 0 20px; }
+.login-sub { font-size:11px; color:var(--text-mut); margin:5px 0 24px; }
 .login-card label { display:block; text-align:left; font-size:11px;
-  color:var(--text-mut); margin:10px 0 4px; }
-.in { width:100%; padding:9px 12px; font-size:13px; border-radius:9px;
-  background:var(--canvas); border:1.5px solid var(--bd-s); color:var(--text-pri); outline:none; }
-.in:focus { border:2px solid var(--accent); padding:8px 11px; }
-.btn { border:none; border-radius:9px; padding:9px 18px; font-size:12.5px;
-  font-weight:600; cursor:pointer; color:var(--text-pri); background:var(--raised); }
+  color:var(--text-mut); margin:14px 0 6px; }
+.in { width:100%; padding:10px 12px; font-size:13px; border-radius:9px;
+  background:var(--canvas); border:1.5px solid var(--bd-s); color:var(--text-pri); outline:none;
+  transition:border-color 180ms ease-in-out; }
+.in:focus { border:2px solid var(--accent); padding:9px 11px; }
+.btn { border:none; border-radius:9px; padding:10px 18px; font-size:13px;
+  font-weight:600; cursor:pointer; color:var(--text-pri); background:var(--raised);
+  transition:background-color 180ms ease-in-out; }
 .btn.primary { background:var(--accent); color:var(--accent-on); }
 .btn.primary:hover { background:var(--accent-h); }
-.btn.block { width:100%; margin-top:14px; }
+/* 登录页整宽按钮：HTML 类名是 btn-block（连字符），选择器必须一致 */
+.btn-block { width:100%; margin-top:18px; padding:11px 18px; font-size:13.5px; }
 .btn.ghost { background:transparent; border:1.5px solid var(--bd-s); }
 .btn.danger { background:var(--danger-soft); color:var(--danger); }
 .login-msg { font-size:11px; color:var(--danger); margin-top:10px; min-height:14px; }
