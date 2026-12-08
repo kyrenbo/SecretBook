@@ -63,14 +63,22 @@ def available_icons() -> list:
     return sorted(_PATHS)
 
 
-def to_icon(name: str, color: str, size: int = 20):
-    """SVG → QIcon（运行时用；Qt 缺失时抛 ImportError——测试环境不导入本函数）"""
+def to_pixmap(name: str, color: str, size: int = 18):
+    """SVG → 透明底 QPixmap（运行时用；Qt 缺失时抛 ImportError）"""
     from PySide6.QtCore import QByteArray, Qt
-    from PySide6.QtGui import QIcon, QPixmap
+    from PySide6.QtGui import QPainter, QPixmap
     from PySide6.QtSvg import QSvgRenderer
 
     renderer = QSvgRenderer(QByteArray(icon_svg(name, color).encode('utf-8')))
     pixmap = QPixmap(size, size)
     pixmap.fill(Qt.transparent)
-    renderer.render(pixmap)
-    return QIcon(pixmap)
+    painter = QPainter(pixmap)   # PySide6 的 render 需要 QPainter 而非 QPixmap 直传
+    renderer.render(painter)
+    painter.end()
+    return pixmap
+
+
+def to_icon(name: str, color: str, size: int = 20):
+    """SVG → QIcon（to_pixmap 的便捷封装）"""
+    from PySide6.QtGui import QIcon
+    return QIcon(to_pixmap(name, color, size))

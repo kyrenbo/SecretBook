@@ -1,5 +1,5 @@
 from PySide6.QtCore import QObject, QSettings, Signal
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QActionGroup
 
 
 class MenuManager(QObject):
@@ -78,8 +78,8 @@ class MenuManager(QObject):
 
         auto_lock_menu = settings_menu.addMenu('空闲自动锁定')
 
-        self._lock_group = QAction(self.main_window)
-        self._lock_group.setExclusive(True)
+        self._lock_group = QActionGroup(self.main_window)
+        self._lock_group.setExclusive(True)   # 单选互斥（原为 QAction 死代码，首次运行时冒烟揪出）
 
         settings = QSettings('SecretBook', 'AppSettings')
         current = int(settings.value('auto_lock_minutes', 10))
@@ -92,6 +92,7 @@ class MenuManager(QObject):
             action.setChecked(minutes == current)
             action.triggered.connect(
                 lambda checked, m=minutes: self._on_auto_lock_changed(m))
+            self._lock_group.addAction(action)
             auto_lock_menu.addAction(action)
 
         settings_menu.addSeparator()
