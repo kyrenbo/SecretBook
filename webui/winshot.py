@@ -1,6 +1,7 @@
 """窗口截图（Win32 PrintWindow，遮挡/后台窗口均可抓）"""
 import ctypes
 from ctypes import wintypes
+
 from PIL import Image
 
 PW_RENDERFULLCONTENT = 0x2

@@ -8,8 +8,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from webui.bridge import Bridge   # noqa: E402
-from webui.server import start_server, watchdog   # noqa: E402
+from webui.bridge import Bridge
+from webui.server import start_server, watchdog
 
 EDGE_CANDIDATES = (
     r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',

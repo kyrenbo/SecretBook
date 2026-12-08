@@ -5,23 +5,21 @@
 """
 import os
 import sys
-import time
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 os.makedirs(os.path.join(HERE, 'shots'), exist_ok=True)
 
-import webview
-from PIL import ImageGrab
 import pyperclip
+import webview
 
 sys.path.insert(0, ROOT)
 from webui.server import serve_static
 
 sys.path.insert(0, ROOT)
-from webui.server import serve_static
 
 SHOTS = os.path.join(HERE, 'shots')
 results = []
@@ -35,6 +33,7 @@ def report(step, ok, detail=''):
 def shot(win, name):
     try:
         import ctypes
+
         from webui.winshot import shot_hwnd
         hwnd = int(win.native.Handle)
         buf = ctypes.create_unicode_buffer(64)
@@ -91,8 +90,8 @@ def driver(bridge):
             try:
                 if bridge.window.evaluate_js(cond_js):
                     return True
-            except Exception:
-                pass
+            except Exception as e:   # noqa: BLE001 —— 桥未就绪时轮询属预期
+                print(f'  [wait] {e}', flush=True)
             time.sleep(0.3)
         return False
 
