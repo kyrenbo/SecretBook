@@ -115,7 +115,6 @@ class MainWindow(QMainWindow):
         self.privacy = PrivacyModeState(duration_sec=3)
         self._privacy_effect = QGraphicsOpacityEffect(self)
         self._privacy_effect.setOpacity(1.0)
-        self.centralWidget().setGraphicsEffect(self._privacy_effect)
         privacy_shortcut = QAction('防肩窥模式', self)
         privacy_shortcut.setShortcut('Ctrl+Shift+H')
         privacy_shortcut.triggered.connect(self.toggle_privacy_mode)
@@ -195,6 +194,7 @@ class MainWindow(QMainWindow):
         # 中央部件：SDS 工作台三栏（图标轨 | 列表 | 常驻详情）
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
+        central_widget.setGraphicsEffect(self._privacy_effect)   # 防肩窥模糊目标
 
         root = QHBoxLayout(central_widget)
         root.setSpacing(0)
@@ -265,14 +265,8 @@ class MainWindow(QMainWindow):
             b.setStyleSheet(
                 'QPushButton { border:none; border-radius:9px; background:transparent; }'
                 f'QPushButton:hover {{ background:{pack["accent.soft"]}; }}')
-            from PySide6.QtCore import QByteArray
-            from PySide6.QtGui import QIcon, QPixmap
-            from PySide6.QtSvg import QSvgRenderer
-            renderer = QSvgRenderer(QByteArray(icon_svg(icon_name, fg).encode('utf-8')))
-            pm = QPixmap(18, 18)
-            pm.fill(Qt.transparent)
-            renderer.render(pm)
-            b.setIcon(QIcon(pm))
+            from ui.icons import to_pixmap
+            b.setIcon(QIcon(to_pixmap(icon_name, fg)))
             v.addWidget(b, alignment=Qt.AlignHCenter)
             self._rail_buttons.append((b, tip, icon_name))
 
@@ -385,18 +379,9 @@ class MainWindow(QMainWindow):
         rail.setStyleSheet(
             f"background:{pack['bg.surface']};"
             f'border-right:1px solid {pack["border.subtle"]};')
-        from PySide6.QtCore import QByteArray
-        from PySide6.QtGui import QIcon, QPixmap
-        from PySide6.QtSvg import QSvgRenderer
-
-        from ui.icons import icon_svg
+        from ui.icons import to_pixmap
         for b, _tip, icon_name in self._rail_buttons:
-            renderer = QSvgRenderer(
-                QByteArray(icon_svg(icon_name, pack['text.secondary']).encode('utf-8')))
-            pm = QPixmap(18, 18)
-            pm.fill(Qt.transparent)
-            renderer.render(pm)
-            b.setIcon(QIcon(pm))
+            b.setIcon(QIcon(to_pixmap(icon_name, pack['text.secondary'])))
 
     def _switch_to_dashboard(self):
         """轨道「健康」→ 切到仪表盘页并用最新数据重绘"""

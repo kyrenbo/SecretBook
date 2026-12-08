@@ -6,13 +6,15 @@ Enter 复制密码（走剪贴板防护钩子），Ctrl+Enter 关闭并定位到
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QLineEdit,
+                               QListWidget, QListWidgetItem, QVBoxLayout,
+                               QWidget)
 
 from utils import design_tokens
 from utils.styles import ThemeManager
 
 
-class QuickSearchDialog(QWidget):
+class QuickSearchDialog(QDialog):
     """快速搜索浮层（无边框窗口）"""
 
     password_copied = Signal(str)          # 状态提示
@@ -113,7 +115,7 @@ class QuickSearchDialog(QWidget):
         user.setStyleSheet(f"color:{pack['text.muted']}; font-size:10px;")
         col.addWidget(name)
         col.addWidget(user)
-        h.addWidget(col, stretch=1)
+        h.addLayout(col, stretch=1)
         w.entry = e
         return w
 

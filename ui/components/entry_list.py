@@ -155,7 +155,7 @@ class _EntryRow(QWidget):
         user.setStyleSheet(f"color:{pack['text.muted']}; font-size:10.5px;")
         col.addWidget(name)
         col.addWidget(user)
-        row.addWidget(col, stretch=1)
+        row.addLayout(col, stretch=1)
 
         # 超龄徽章（danger-soft）
         age = _age_days(pwd)
