@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QStackedWidget,
     QSystemTrayIcon,
     QVBoxLayout,
     QWidget,
@@ -29,8 +30,10 @@ from utils.tray_policy import read_minimize_setting, should_minimize_to_tray
 
 from .components.detail_panel import DetailPanelWidget
 from .components.entry_list import EntryListWidget
+from .components.health_dashboard import HealthDashboardWidget
 from .components.lock_overlay import LockOverlayWidget
 from .components.menu_manager import MenuManager
+from .components.quick_search import QuickSearchDialog
 from .components.system_tray import SystemTray
 from .components.toolbar import ToolbarWidget
 from .csv_warning_dialog import CsvWarningDialog
@@ -67,6 +70,8 @@ class MainWindow(QMainWindow):
         self.toolbar = ToolbarWidget()
         self.entry_list = EntryListWidget()
         self.detail_panel = DetailPanelWidget()
+        self.health_dashboard = HealthDashboardWidget()
+        self.quick_search = QuickSearchDialog(self)
         self.menu_manager = MenuManager(self)
 
         # 应用设置（一次创建，剪贴板/自动锁定共用）
@@ -133,6 +138,10 @@ class MainWindow(QMainWindow):
         self.lock_overlay = LockOverlayWidget(self.centralWidget())
         self.lock_overlay.hide()
         self.lock_overlay.unlock_attempted.connect(self._on_unlock_attempted)
+        quick_k = QAction('快速搜索', self)
+        quick_k.setShortcut('Ctrl+K')
+        quick_k.triggered.connect(self._open_quick_search)
+        self.addAction(quick_k)
         lock_shortcut = QAction('锁定屏幕', self)
         lock_shortcut.setShortcut('Ctrl+L')
         lock_shortcut.triggered.connect(self.engage_lock_overlay)
@@ -194,12 +203,20 @@ class MainWindow(QMainWindow):
         # 左：图标导航轨（56px）
         root.addWidget(self._build_icon_rail())
 
-        # 中：工具栏（搜索/分类/新增）+ 条目列表
+        # 中：页面栈（条目页 / 健康仪表盘页）
         center = QVBoxLayout()
         center.setSpacing(0)
         center.setContentsMargins(0, 0, 0, 0)
-        center.addWidget(self.toolbar)
-        center.addWidget(self.entry_list)
+        self.pages = QStackedWidget()
+        entry_page = QWidget()
+        ep = QVBoxLayout(entry_page)
+        ep.setSpacing(0)
+        ep.setContentsMargins(0, 0, 0, 0)
+        ep.addWidget(self.toolbar)
+        ep.addWidget(self.entry_list)
+        self.pages.addWidget(entry_page)
+        self.pages.addWidget(self.health_dashboard)
+        center.addWidget(self.pages, stretch=1)
         root.addLayout(center, stretch=5)
 
         # 右：常驻详情面板
@@ -259,10 +276,10 @@ class MainWindow(QMainWindow):
             v.addWidget(b, alignment=Qt.AlignHCenter)
             self._rail_buttons.append((b, tip, icon_name))
 
-        # 动作接线：健康/日志复用既有对话框入口
+        # 动作接线：健康=切仪表盘页；日志=对话框
         for b, tip, _n in self._rail_buttons:
             if tip == '健康':
-                b.clicked.connect(self.show_health_report)
+                b.clicked.connect(self._switch_to_dashboard)
             elif tip == '日志':
                 b.clicked.connect(self.show_security_log)
 
@@ -335,6 +352,9 @@ class MainWindow(QMainWindow):
             self.import_export_handler.import_keepass_csv)
         self.menu_manager.stats_requested.connect(self.show_stats)
         self.menu_manager.seclog_requested.connect(self.show_security_log)
+        self.quick_search.password_copied.connect(self.show_status_message)
+        self.quick_search.clipboard_password_copied.connect(self.on_password_copied)
+        self.quick_search.locate_requested.connect(self._locate_entry)
         QTimer.singleShot(500, self.startup_clipboard_check)
 
         self.menu_manager.clipboard_clear_changed.connect(self.on_clipboard_clear_setting)
@@ -378,11 +398,35 @@ class MainWindow(QMainWindow):
             renderer.render(pm)
             b.setIcon(QIcon(pm))
 
+    def _switch_to_dashboard(self):
+        """轨道「健康」→ 切到仪表盘页并用最新数据重绘"""
+        self.health_dashboard.rebuild(self.passwords)
+        self.pages.setCurrentWidget(self.health_dashboard)
+
+    def _switch_to_entries(self):
+        self.pages.setCurrentIndex(0)
+
+    def _locate_entry(self, entry: dict):
+        """快速搜索「定位」：回条目页并选中目标"""
+        self._switch_to_entries()
+        target_id = entry.get('id')
+        for row in range(self.entry_list.count()):
+            item = self.entry_list.item(row)
+            data = item.data(Qt.UserRole)
+            if data and data.get('id') == target_id:
+                self.entry_list.setCurrentRow(row)
+                break
+
+    def _open_quick_search(self):
+        """Ctrl+K：聚焦搜索浮层"""
+        self.quick_search.open_with(self.passwords)
+
     def load_passwords(self):
         """加载密码列表"""
         self.passwords = self.data_manager.get_user_passwords()
         self.entry_list.update_data(self.passwords)
         self.detail_panel.show_empty()
+        self.health_dashboard.rebuild(self.passwords)
         self.statusBar().showMessage(f'共 {len(self.passwords)} 条密码记录')
 
         # 更新分类列表
