@@ -37,6 +37,8 @@ COLOR_KEYS = (
     'status.warning', 'status.warning.soft', 'status.warning.hover', 'status.warning.pressed',
     'status.danger', 'status.danger.soft', 'status.danger.hover', 'status.danger.pressed',
     'status.info', 'status.info.soft', 'status.info.hover', 'status.info.pressed',
+    # 中性动作色（查看等次级操作按钮的三态）
+    'neutral', 'neutral.hover', 'neutral.pressed',
     # 表格
     'table.header.bg', 'table.zebra', 'table.hover', 'table.selected',
     # 菜单与悬浮
@@ -116,6 +118,8 @@ THEMES: dict[str, dict] = {
         'status.danger.hover': '#a52c27', 'status.danger.pressed': '#882420',
         'status.info': '#2563eb', 'status.info.soft': '#e3edfd',
         'status.info.hover': '#1f51c2', 'status.info.pressed': '#19429e',
+        # 中性（沿用 v1.x 查看按钮的既有灰，观感零回归）
+        'neutral': '#6c757d', 'neutral.hover': '#5a6268', 'neutral.pressed': '#545b62',
         # 表格
         'table.header.bg': '#eef1f4', 'table.zebra': '#f7f9fa', 'table.hover': '#e9f2ec',
         'table.selected': '#d7eadd',
@@ -158,6 +162,7 @@ THEMES: dict[str, dict] = {
         'status.danger.hover': '#e8736c', 'status.danger.pressed': '#c94f48',
         'status.info': '#5a90e8', 'status.info.soft': '#1c2a42',
         'status.info.hover': '#6c9deb', 'status.info.pressed': '#4d7fce',
+        'neutral': '#6b7684', 'neutral.hover': '#7c8795', 'neutral.pressed': '#59626e',
         'table.header.bg': '#21262e', 'table.zebra': '#191d24', 'table.hover': '#22302a',
         'table.selected': '#284436',
         'menu.bg': '#20242d', 'menu.hover': '#1e3328',
