@@ -2,31 +2,46 @@
 
 盖在中央部件之上（raise_ + 全尺寸跟随父级），隐藏全部库内容；
 解锁验证由主窗口做（data_manager.login_user），本组件只管呈现与输入。
+
+设计决策：遮罩刻意**固定深色**、不接主题令牌——浅色主题下若跟主题走，
+遮罩就不再"遮"内容（安全语义优先于主题一致性）。色值收敛为语义常量组。
 """
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
-MASK_STYLE = '''
-QWidget#lockMask { background-color: #1e2229; }
-QFrame#lockPanel {
-    background-color: #2a2f3a;
-    border: 1px solid #3d4450;
+# 锁屏专用固定深色（不随主题）：遮罩底/面板底/面板边/正文/弱文本/输入底/按钮底/按钮悬停
+LOCK_COLORS = {
+    'mask_bg': '#1e2229',
+    'panel_bg': '#2a2f3a',
+    'panel_border': '#3d4450',
+    'fg': '#e8eaf0',
+    'fg_muted': '#9aa3b2',
+    'input_bg': '#1e2229',
+    'btn_bg': '#3b6ea5',
+    'btn_hover': '#4a7fbb',
+}
+
+MASK_STYLE = f'''
+QWidget#lockMask {{ background-color: {LOCK_COLORS['mask_bg']}; }}
+QFrame#lockPanel {{
+    background-color: {LOCK_COLORS['panel_bg']};
+    border: 1px solid {LOCK_COLORS['panel_border']};
     border-radius: 12px;
-}
-QLabel#lockTitle { color: #e8eaf0; font-size: 18px; font-weight: 600; }
-QLabel#lockUser  { color: #9aa3b2; font-size: 13px; }
-QLabel#lockHint  { color: #e8a; font-size: 12px; }
-QLineEdit#lockInput {
-    background-color: #1e2229; color: #e8eaf0;
-    border: 1px solid #3d4450; border-radius: 6px;
+}}
+QLabel#lockTitle {{ color: {LOCK_COLORS['fg']}; font-size: 18px; font-weight: 600; }}
+QLabel#lockUser  {{ color: {LOCK_COLORS['fg_muted']}; font-size: 13px; }}
+QLabel#lockHint  {{ color: #e8a; font-size: 12px; }}
+QLineEdit#lockInput {{
+    background-color: {LOCK_COLORS['input_bg']}; color: {LOCK_COLORS['fg']};
+    border: 1px solid {LOCK_COLORS['panel_border']}; border-radius: 6px;
     padding: 8px 12px; font-size: 14px;
-}
-QPushButton#lockBtn {
-    background-color: #3b6ea5; color: white;
+}}
+QPushButton#lockBtn {{
+    background-color: {LOCK_COLORS['btn_bg']}; color: white;
     border: none; border-radius: 6px;
     padding: 8px 24px; font-size: 14px;
-}
-QPushButton#lockBtn:hover { background-color: #4a7fbb; }
+}}
+QPushButton#lockBtn:hover {{ background-color: {LOCK_COLORS['btn_hover']}; }}
 '''
 
 
