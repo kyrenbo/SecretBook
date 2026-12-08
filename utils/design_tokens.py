@@ -32,11 +32,11 @@ COLOR_KEYS = (
     'input.bg', 'input.bg.focus',
     # 主强调色四态 + 柔和背景 + 其上文字
     'accent.base', 'accent.hover', 'accent.pressed', 'accent.soft', 'accent.on',
-    # 状态色四族（本体 + 柔和背景）
-    'status.success', 'status.success.soft',
-    'status.warning', 'status.warning.soft',
-    'status.danger', 'status.danger.soft',
-    'status.info', 'status.info.soft',
+    # 状态色四族（本体 + 柔和背景 + 悬停/按压——按钮四态 QSS 用）
+    'status.success', 'status.success.soft', 'status.success.hover', 'status.success.pressed',
+    'status.warning', 'status.warning.soft', 'status.warning.hover', 'status.warning.pressed',
+    'status.danger', 'status.danger.soft', 'status.danger.hover', 'status.danger.pressed',
+    'status.info', 'status.info.soft', 'status.info.hover', 'status.info.pressed',
     # 表格
     'table.header.bg', 'table.zebra', 'table.hover', 'table.selected',
     # 菜单与悬浮
@@ -109,9 +109,13 @@ THEMES: dict[str, dict] = {
         'accent.soft': '#e2f1e8', 'accent.on': '#ffffff',
         # 状态色
         'status.success': '#1e7a46', 'status.success.soft': '#e2f1e8',
+        'status.success.hover': '#186639', 'status.success.pressed': '#125231',
         'status.warning': '#b45309', 'status.warning.soft': '#fdf0dd',
+        'status.warning.hover': '#9c4708', 'status.warning.pressed': '#833b06',
         'status.danger': '#c2352f', 'status.danger.soft': '#fce8e7',
+        'status.danger.hover': '#a52c27', 'status.danger.pressed': '#882420',
         'status.info': '#2563eb', 'status.info.soft': '#e3edfd',
+        'status.info.hover': '#1f51c2', 'status.info.pressed': '#19429e',
         # 表格
         'table.header.bg': '#eef1f4', 'table.zebra': '#f7f9fa', 'table.hover': '#e9f2ec',
         'table.selected': '#d7eadd',
@@ -147,9 +151,13 @@ THEMES: dict[str, dict] = {
         'accent.base': '#3aa564', 'accent.hover': '#48b873', 'accent.pressed': '#2f8a52',
         'accent.soft': '#1e3328', 'accent.on': '#08130c',
         'status.success': '#48b873', 'status.success.soft': '#1e3328',
+        'status.success.hover': '#55c581', 'status.success.pressed': '#3a9c61',
         'status.warning': '#e09a3e', 'status.warning.soft': '#332918',
+        'status.warning.hover': '#eaa954', 'status.warning.pressed': '#c8862f',
         'status.danger': '#e06058', 'status.danger.soft': '#371e1d',
+        'status.danger.hover': '#e8736c', 'status.danger.pressed': '#c94f48',
         'status.info': '#5a90e8', 'status.info.soft': '#1c2a42',
+        'status.info.hover': '#6c9deb', 'status.info.pressed': '#4d7fce',
         'table.header.bg': '#21262e', 'table.zebra': '#191d24', 'table.hover': '#22302a',
         'table.selected': '#284436',
         'menu.bg': '#20242d', 'menu.hover': '#1e3328',
@@ -176,3 +184,13 @@ def tokens(theme: str) -> dict:
     if theme not in THEMES:
         raise ThemeValidationError(f'未知主题: {theme!r}')
     return dict(THEMES[theme])
+
+
+def color(theme: str, key: str) -> str:
+    """取单个颜色令牌——未知键直接报错，不留静默空串"""
+    if theme not in THEMES:
+        raise ThemeValidationError(f'未知主题: {theme!r}')
+    try:
+        return THEMES[theme][key]
+    except KeyError:
+        raise ThemeValidationError(f'主题 {theme!r} 无令牌: {key!r}') from None
