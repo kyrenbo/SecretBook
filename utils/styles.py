@@ -1,49 +1,35 @@
-# ---------------------------------------------------------------------------
-# 主题调色板（浅色/深色）——样式模板中的占位符由 ThemeManager 渲染
-# ---------------------------------------------------------------------------
+"""样式适配层——SDS 设计系统的兼容门面。
 
-PALETTES = {
-    'light': {
-        'bg': '{surface}',
-        'bg_alt': '{bg_alt}',
-        'surface': '{surface}',
-        'text': '{text}',
-        'text_muted': '{text_muted}',
-        'border': '{border}',
-        'input_bg': '{surface}',
-        'input_focus_bg': '{input_focus_bg}',
-        'accent': '{accent}',
-        'danger': '{danger}',
-        'scroll': '{scroll}',
-    },
-    'dark': {
-        'bg': '#1e2126',
-        'bg_alt': '#26292e',
-        'surface': '#2b2f36',
-        'text': '#d8dce2',
-        'text_muted': '#9aa2ad',
-        'border': '#3a3f47',
-        'input_bg': '#31363e',
-        'input_focus_bg': '#3a4048',
-        'accent': '#5cb860',
-        'danger': '#e05d5d',
-        'scroll': '#4a4f57',
-    },
-}
+历史接口（StyleManager.get_* / ThemeManager.current 等）签名全部保留，
+内部实现改为从 utils.design_tokens（令牌层）+ utils.qss_builder（构建层）
+驱动：主题即时切换、组件四态、两套完整主题包。
+
+旧 PALETTES 占位符坏死事故（v1.5.0 浅色 QSS 全失效）由令牌完整性
+校验从结构上杜绝，见 design_tokens.validate()。
+"""
+from __future__ import annotations
+
+from typing import ClassVar
+
+from . import design_tokens
+from .qss_builder import danger_button_qss, global_qss, primary_button_qss, status_text_qss
+
+# ---------------------------------------------------------------------------
+# ThemeManager：主题注册/读取/切换 + app 级一键换装
+# ---------------------------------------------------------------------------
 
 
 class ThemeManager:
-    """主题管理：读取/保存主题选择，渲染样式模板"""
+    """主题管理（设计系统门面）"""
 
-    THEMES = ('light', 'dark')
+    THEMES = tuple(design_tokens.THEMES)
     SETTINGS_KEY = 'theme'
 
-    # 当前激活主题（styles 层不依赖 Qt；持久化由调用方用 QSettings 完成）
     _active = 'light'
+    _callbacks: ClassVar[list] = []   # 切换后通知（runtime re-theme 扩展点）
 
     @classmethod
     def current(cls) -> str:
-        """当前主题（styles 层零 Qt 依赖——持久化由 UI 层负责）"""
         return cls._active
 
     @classmethod
@@ -53,273 +39,186 @@ class ThemeManager:
         cls._active = theme
 
     @classmethod
+    def on_change(cls, callback):
+        """注册切换回调（app 级换装后通知窗口刷新局部样式）"""
+        if callback not in cls._callbacks:
+            cls._callbacks.append(callback)
+
+    @classmethod
+    def apply_to_app(cls, app) -> str:
+        """把当前主题的全局样式表应用到 QApplication（即时换装，无需重启）。
+
+        返回所应用的 QSS（测试断言用）。已注册回调同步触发。
+        """
+        qss = global_qss(cls._active)
+        app.setStyleSheet(qss)
+        for cb in cls._callbacks:
+            try:
+                cb(cls._active)
+            except Exception as exc:
+                print(f'[theme] 回调失败（已跳过）: {exc}')
+        return qss
+
+    # ---- 旧模板渲染接口（历史调用兼容；新代码请直接用 qss_builder）----
+
+    @classmethod
     def render(cls, template: str, theme: str | None = None) -> str:
-        """把样式模板中的 {bg}/{text} 等占位符替换为对应调色板颜色"""
-        palette = PALETTES[theme or cls.current()]
+        """把旧模板中的 {border}/{accent}/... 旧键替换为当前主题令牌值"""
+        pack = design_tokens.tokens(theme or cls._active)
+        legacy = {
+            'bg': pack['bg.canvas'],
+            'bg_alt': pack['table.zebra'],
+            'surface': pack['bg.surface'],
+            'text': pack['text.primary'],
+            'text_muted': pack['text.muted'],
+            'border': pack['border.strong'],
+            'input_bg': pack['input.bg'],
+            'input_focus_bg': pack['input.bg.focus'],
+            'accent': pack['accent.base'],
+            'danger': pack['status.danger'],
+            'scroll': pack['text.disabled'],
+        }
         out = template
-        for key, color in palette.items():
+        for key, color in legacy.items():
             out = out.replace('{' + key + '}', color)
         return out
 
 
 class StyleManager:
-    """样式管理器"""
+    """组件级样式（兼容门面；全局样式已由 ThemeManager.apply_to_app 覆盖，
+    这些方法用于需要特殊化的控件）"""
 
     @staticmethod
     def get_input_style():
-        """获取输入框样式（随主题渲染）"""
         return ThemeManager.render("""
             QLineEdit {
-                border: 2px solid {border};
+                border: 1.5px solid {border};
                 border-radius: 8px;
                 padding: 5px 10px;
                 font-size: 13px;
-                font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
                 background-color: {input_bg};
                 color: {text};
                 margin: 10px 0px;
             }
             QLineEdit:focus {
-                border-color: {accent};
+                border: 2px solid {accent};
                 background-color: {input_focus_bg};
+                padding: 4.5px 9.5px;
             }
             QLineEdit:hover {
-                border-color: {scroll};
+                border-color: {text_muted};
             }
         """)
 
     @staticmethod
     def get_combobox_style():
-        """获取下拉框样式"""
         return ThemeManager.render("""
             QComboBox {
-                border: 2px solid {border};
+                border: 1.5px solid {border};
                 border-radius: 8px;
                 padding: 5px 10px;
-                font-size: 13px;
-                font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
-                background-color: {surface};
+                background-color: {input_bg};
+                color: {text};
                 margin: 10px 0px;
                 min-width: 120px;
-                padding-right: 25px;
             }
-            QComboBox:focus {
-                border-color: {accent};
-                background-color: {input_focus_bg};
-            }
-            QComboBox:hover {
-                border-color: {scroll};
-            }
-            QComboBox::drop-down {
-                subcontrol-origin: padding;
-                subcontrol-position: top right;
-                width: 20px;
-                border-left-width: 1px;
-                border-left-color: {border};
-                border-left-style: solid;
-                border-top-right-radius: 8px;
-                border-bottom-right-radius: 8px;
-                background-color: #f8f8f8;
-            }
-            QComboBox::drop-down:hover {
-                background-color: #e8e8e8;
-            }
-            QComboBox::down-arrow {
-                image: none;
-                font-family: 'Arial';
-                font-size: 12px;
-                color: #666666;
-                width: 12px;
-                height: 12px;
-            }
-            QComboBox::down-arrow:after {
-                content: '▼';
-            }
-            QComboBox::down-arrow:hover {
-                border-top-color: #333333;
-            }
+            QComboBox:focus { border: 2px solid {accent}; }
+            QComboBox:hover { border-color: {text_muted}; }
+            QComboBox::drop-down { border: none; width: 20px; }
             QComboBox QAbstractItemView {
-                border: 2px solid {border};
-                border-radius: 8px;
-                background-color: {surface};
-                selection-background-color: {accent};
-                selection-color: white;
-                font-size: 13px;
-                font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
-                padding: 5px;
-                outline: none;
+                background: {surface}; color: {text};
+                border: 1px solid {border};
+                selection-background-color: {accent_soft_placeholder};
+                selection-color: {text};
             }
-            QComboBox QAbstractItemView::item {
-                padding: 8px 10px;
-                border-radius: 4px;
-                margin: 1px;
-                min-height: 20px;
-            }
-            QComboBox QAbstractItemView::item:hover {
-                background-color: #f0f8f0;
-                color: {text};
-            }
-            QComboBox QAbstractItemView::item:selected {
-                background-color: {accent};
-                color: white;
-            }
-        """)
+        """).replace('{accent_soft_placeholder}',
+                     design_tokens.tokens(ThemeManager.current())['accent.soft'])
 
     @staticmethod
     def get_textarea_style():
-        """获取文本域样式"""
         return ThemeManager.render("""
-            QTextEdit {
-                border: 2px solid {border};
+            QPlainTextEdit, QTextEdit {
+                border: 1.5px solid {border};
                 border-radius: 8px;
-                padding: 5px 10px;
-                font-size: 13px;
-                font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
-                background-color: {surface};
-                margin: 5px 0px;
-                min-height: 50px;
+                padding: 6px 10px;
+                background-color: {input_bg};
+                color: {text};
             }
-            QTextEdit:focus {
-                border-color: {accent};
-                background-color: {input_focus_bg};
-            }
-            QTextEdit:hover {
-                border-color: {scroll};
-            }
+            QPlainTextEdit:focus, QTextEdit:focus { border: 2px solid {accent}; }
         """)
 
     @staticmethod
     def get_button_style():
-        """获取按钮样式"""
-        return ThemeManager.render("""
-            QPushButton {
-                background-color: {accent};
-                color: white;
-                border: none;
-                border-radius: 8px;
-                padding: 8px 12px;
-                font-size: 13px;
-                font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
-                font-weight: 500;
-                margin: 5px 2px;
-            }
-            QPushButton:hover {
-                background-color: #45a049;
-                transform: translateY(-1px);
-            }
-            QPushButton:pressed {
-                background-color: #3d8b40;
-            }
-            QPushButton:disabled {
-                background-color: #cccccc;
-                color: #666666;
-            }
-        """)
+        """主强调按钮"""
+        return primary_button_qss(ThemeManager.current())
 
     @staticmethod
     def get_secondary_button_style():
-        """获取次要按钮样式"""
+        """次级按钮（全局默认已覆盖；保留接口给显式调用点）"""
         return ThemeManager.render("""
             QPushButton {
-                background-color: #f0f0f0;
-                color: #333333;
-                border: none;
+                background-color: {surface};
+                color: {text};
+                border: 1.5px solid {border};
                 border-radius: 8px;
-                padding: 8px 12px;
-                font-size: 13px;
-                font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
-                font-weight: 500;
-                margin: 5px 2px;
+                padding: 6px 16px;
             }
-            QPushButton:hover {
-                background-color: #e8e8e8;
-                border-color: {scroll};
-            }
-            QPushButton:pressed {
-                background-color: #d8d8d8;
-            }
+            QPushButton:hover { background-color: {bg}; border-color: {text_muted}; }
+            QPushButton:pressed { background-color: {bg_alt}; }
+            QPushButton:disabled { color: {text_muted}; border-color: {border}; }
         """)
 
     @staticmethod
     def get_danger_button_style():
-        """获取危险按钮样式"""
-        return ThemeManager.render("""
-            QPushButton {
-                background-color: #f44336;
-                color: white;
-                border: none;
-                border-radius: 8px;
-                padding: 8px 12px;
-                font-size: 13px;
-                font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
-                font-weight: 500;
-                margin: 5px 2px;
-            }
-            QPushButton:hover {
-                background-color: #da190b;
-            }
-            QPushButton:pressed {
-                background-color: #c62828;
-            }
-        """)
+        """危险动作按钮"""
+        return danger_button_qss(ThemeManager.current())
 
     @staticmethod
     def get_dialog_style():
-        """获取对话框样式"""
         return ThemeManager.render("""
-            QDialog {
-                background-color: {surface};
-                font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
-            }
-            QLabel {
-                font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
-                color: #333333;
-                margin: 5px 0px;
-            }
+            QDialog { background-color: {bg}; }
+            QLabel { color: {text}; background: transparent; }
         """)
 
     @staticmethod
     def get_main_window_style():
-        """获取主窗口样式"""
         return ThemeManager.render("""
-            QMainWindow {
-                background-color: #f5f5f5;
-                font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
-            }
-            QWidget {
-                font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
-            }
+            QMainWindow { background-color: {bg}; }
         """)
 
     @staticmethod
     def get_msg_box_style():
-        """获取消息提示样式"""
         return ThemeManager.render("""
-            QMessageBox {
-                background-color: {surface};
-                font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
-                border-radius: 8px;
-            }
-            QMessageBox QLabel {
-                color: #333333;
-                font-size: 13px;
-                font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
-            }
+            QMessageBox { background-color: {surface}; }
+            QMessageBox QLabel { color: {text}; background: transparent; }
             QMessageBox QPushButton {
-                background-color: {accent};
-                color: white;
-                min-width: 80px;
-                min-height: 30px;
-                border: none;
-                border-radius: 5px;
-                font-size: 13px;
-                font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
-                margin: 5px;
+                background-color: {surface}; color: {text};
+                border: 1.5px solid {border}; border-radius: 8px; padding: 6px 16px;
             }
-            QMessageBox QPushButton:hover {
-                background-color: #45a049;
-            }
-            QMessageBox QPushButton:pressed {
-                background-color: #3d8b40;
-            }
+            QMessageBox QPushButton:hover { background-color: {bg}; border-color: {accent}; }
         """)
+
+    # ---- 状态色取色（供状态文字/徽标代码着色）----
+
+    @staticmethod
+    def status_color(kind: str, theme: str | None = None) -> str:
+        return status_text_qss(theme or ThemeManager.current(), kind)
+
+
+# 旧导入兼容：`from utils.styles import PALETTES` 的调用方读到的
+# 是新语义令牌包（legacy 键同时保留）
+def __getattr__(name):
+    if name == 'PALETTES':
+        out = {}
+        for theme_name in design_tokens.THEMES:
+            pack = design_tokens.tokens(theme_name)
+            out[theme_name] = {
+                'bg': pack['bg.canvas'], 'bg_alt': pack['table.zebra'],
+                'surface': pack['bg.surface'], 'text': pack['text.primary'],
+                'text_muted': pack['text.muted'], 'border': pack['border.strong'],
+                'input_bg': pack['input.bg'], 'input_focus_bg': pack['input.bg.focus'],
+                'accent': pack['accent.base'], 'danger': pack['status.danger'],
+                'scroll': pack['text.disabled'],
+            }
+        return out
+    raise AttributeError(name)

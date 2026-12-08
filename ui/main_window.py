@@ -423,14 +423,14 @@ class MainWindow(QMainWindow):
         self._clipboard_clear_timer.start()
 
     def on_theme_changed(self, theme: str):
-        """主题切换：保存并提示重启生效（全量重渲染成本高，重启是可靠路径）"""
+        """主题切换：保存并即时换装（SDS app 级全局样式，无需重启）"""
         ThemeManager.set_active(theme)
         QSettings('SecretBook', 'AppSettings').setValue(
             ThemeManager.SETTINGS_KEY, theme)
-        QMessageBox.information(
-            self, '主题已切换',
-            '主题已切换为「' + ('深色' if theme == 'dark' else '浅色') + '」。\n'
-            '重启应用后完全生效。')
+        ThemeManager.apply_to_app(QApplication.instance())
+        self.apply_styles()   # 主窗口组件级样式跟随新主题重渲染
+        self.statusBar().showMessage(
+            '主题已切换为「' + ('深色' if theme == 'dark' else '浅色') + '」', 3000)
 
     def on_tray_minimize_setting(self, enabled: int):
         """托盘最小化开关热更新"""
