@@ -310,6 +310,7 @@ function switchToLogin(message) {
 }
 
 $('lock-unlock-btn').onclick = tryUnlock;
+$('lock-btn').onclick = () => lockNow();
 $('lock-pass').addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock(); });
 
 function locate(id) {
