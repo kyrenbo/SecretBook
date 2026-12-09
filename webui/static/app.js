@@ -31,6 +31,7 @@ const api = {
   copy_field: (id, field) => call('copy_field', { entry_id: id, field }),
   totp_code: (id) => call('totp_code', { entry_id: id }),
   health_scan: () => call('health_scan'),
+  vault_stats: () => call('vault_stats'),
   seclog_tail: () => call('seclog_tail'),
   heartbeat: () => call('heartbeat'),
   add_entry: (p) => call('add_entry', p),
@@ -65,13 +66,14 @@ function toast(msg) {
   t._h = setTimeout(() => t.classList.add('hidden'), 2400);
 }
 function switchPage(name) {
-  for (const p of ['entries', 'health', 'logs']) {
+  for (const p of ['entries', 'health', 'stats', 'logs']) {
     $('page-' + p).classList.toggle('hidden', p !== name);
   }
   document.querySelectorAll('.rail-btn[data-nav]').forEach(b => {
     b.classList.toggle('on', b.dataset.nav === name);
   });
   if (name === 'health') renderHealth();
+  if (name === 'stats') renderStats();
   if (name === 'logs') renderLogs();
 }
 
@@ -243,6 +245,25 @@ async function renderHealth() {
     <div class="fix-list"><div class="fix-head">需要处理（双击定位）</div>
     ${rows.join('') || '<div class="fix-row">✓ 没有需要处理的项目</div>'}</div>`;
 }
+async function renderStats() {
+  const s = await api.vault_stats();
+  const scoreColor = (s.avg_score ?? 0) >= 3 ? 'var(--success)'
+                   : (s.avg_score ?? 0) >= 2 ? 'var(--warn)' : 'var(--danger)';
+  const cards = [
+    ['总条数', s.total, 'var(--text-pri)'],
+    ['平均强度分', s.avg_score ?? '—', scoreColor],
+    ['强密码', s.strong_count, 'var(--success)'],
+    ['弱密码', s.weak_count, 'var(--danger)'],
+    ['超龄（>90天）', s.stale_count, 'var(--warn)'],
+    ['近7天更新', s.recent_count, 'var(--info)'],
+  ];
+  $('stats-cards').innerHTML = cards.map(([label, value, color]) => `
+    <div class="card"><div class="n" style="color:${color}">${value}</div>
+    <div class="l">${label}</div></div>`).join('');
+  $('stats-note').textContent =
+    '口径说明：超龄与近 7 天基于 updated_at/created_at；平均强度分 0-4（与强度评估一致）';
+}
+
 function locate(id) {
   switchPage('entries');
   selectEntry(id);
