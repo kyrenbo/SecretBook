@@ -32,6 +32,7 @@ const api = {
   totp_code: (id) => call('totp_code', { entry_id: id }),
   health_scan: () => call('health_scan'),
   vault_stats: () => call('vault_stats'),
+  export_csv: (confirm_word) => call('export_csv', { confirm_word }),
   seclog_tail: () => call('seclog_tail'),
   lock: () => call('lock'),
   lock_status: () => call('lock_status'),
@@ -267,6 +268,67 @@ async function renderStats() {
     '口径说明：超龄与近 7 天基于 updated_at/created_at；平均强度分 0-4（与强度评估一致）';
 }
 
+/* ═══ CSV 明文导出（三段式强警告，对齐桌面版） ═══ */
+let csvStage = 1;
+
+function openCsvExport() {
+  csvStage = 1;
+  $('csv-modal').classList.remove('hidden');
+  renderCsvStage();
+}
+
+function closeCsvExport() {
+  $('csv-modal').classList.add('hidden');
+}
+
+function renderCsvStage() {
+  const body = $('csv-stage');
+  if (csvStage === 1) {
+    body.innerHTML = `
+      <div class="csv-warn"><b>⚠️ 这将导出完全明文的密码</b><br><br>
+      • 任何能读取该文件的程序/人都能拿到你的<b>全部密码</b><br>
+      • 文件内容不受本应用加密保护，也无法撤回<br>
+      • Excel 打开时需警惕公式注入（本应用已做防护转义）</div>
+      <div class="csv-row"><button class="btn" onclick="closeCsvExport()">取消</button>
+      <button class="btn primary" onclick="csvStage=2;renderCsvStage()">我了解了，继续</button></div>`;
+  } else if (csvStage === 2) {
+    body.innerHTML = `
+      <div class="csv-warn">请确认你了解以下风险</div>
+      <label style="display:block;margin-top:12px"><input type="checkbox" id="csv-ack">
+      我了解导出的 CSV 文件包含全部密码明文，并自行承担保管责任</label>
+      <div class="csv-row"><button class="btn" onclick="csvStage=1;renderCsvStage()">上一步</button>
+      <button class="btn primary" id="csv-continue" disabled onclick="csvStage=3;renderCsvStage()">继续</button></div>`;
+    $('csv-ack').onchange = e => { $('csv-continue').disabled = !e.target.checked; };
+  } else {
+    body.innerHTML = `
+      <div class="csv-warn">最后一步：输入确认词</div>
+      <label style="display:block;margin-top:12px">输入 EXPORT（区分大小写）以解锁导出：</label>
+      <input id="csv-confirm" class="in" placeholder="EXPORT">
+      <div class="login-msg" id="csv-hint"></div>
+      <div class="csv-row"><button class="btn" onclick="csvStage=2;renderCsvStage()">上一步</button>
+      <button class="btn danger" onclick="doCsvExport()">确认导出</button></div>`;
+    setTimeout(() => $('csv-confirm').focus(), 0);
+  }
+}
+
+async function doCsvExport() {
+  const word = $('csv-confirm').value;
+  const r = await api.export_csv(word);
+  if (!r.ok) {
+    $('csv-hint').textContent = r.message || '导出失败';
+    return;
+  }
+  closeCsvExport();
+  const blob = new Blob(['﻿' + r.csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = r.filename;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast(`已导出 ${r.count} 条明文 CSV——请妥善保管或及时删除`);
+}
+
 /* ═══ 锁屏遮罩 ═══ */
 async function lockNow() {
   const r = await api.lock();
@@ -311,6 +373,7 @@ function switchToLogin(message) {
 
 $('lock-unlock-btn').onclick = tryUnlock;
 $('lock-btn').onclick = () => lockNow();
+$('csv-export-btn').onclick = () => openCsvExport();
 $('lock-pass').addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock(); });
 
 function locate(id) {
