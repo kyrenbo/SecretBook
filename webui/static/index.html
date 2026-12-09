@@ -82,6 +82,17 @@
 </div>
 
 <!-- ═══ Ctrl+K 快速搜索 ═══ -->
+<!-- 锁屏遮罩（真锁定：只能凭主密码解锁） -->
+<div id="lock-overlay" class="lock-overlay hidden">
+  <div class="lock-panel">
+    <div class="lock-title">🔒 已锁定</div>
+    <div class="lock-user" id="lock-user"></div>
+    <input id="lock-pass" class="lock-input" type="password" placeholder="输入主密码解锁">
+    <div class="lock-hint" id="lock-hint"></div>
+    <button id="lock-unlock-btn" class="lock-btn">解锁</button>
+  </div>
+</div>
+
 <div id="quick" class="quick hidden">
   <div class="quick-card">
     <input id="quick-input" placeholder="搜索密码…  Enter 复制 · Ctrl+Enter 定位 · Esc 关闭">
