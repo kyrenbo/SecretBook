@@ -118,3 +118,43 @@ class TestLockOverlay:
     def test_unlock_when_not_locked(self, bridge):
         r = bridge.unlock_attempt('master-pw')
         assert r['ok'] is True and '未处于锁定' in r['message']
+
+
+class TestCsvExportApi:
+    """CSV 明文导出 API（三段式确认的服务端终态）"""
+
+    def test_wrong_confirm_word_rejected(self, bridge):
+        r = bridge.export_csv('export')   # 小写——区分大小写
+        assert r['ok'] is False and 'EXPORT' in r['message']
+
+    def test_correct_word_returns_csv_text(self, bridge):
+        r = bridge.export_csv('EXPORT')
+        assert r['ok'] is True and r['count'] == 2
+        assert '"website","category","username"' in r['csv']   # QUOTE_ALL
+        assert r['csv'].endswith('\r\n')
+        assert r['filename'].startswith('secretbook-export-')
+
+    def test_formula_injection_sanitized(self, bridge):
+        """危险前缀加单引号（OWASP）——复用桌面版同一 build_csv util"""
+        bridge.dm.get_user_passwords = lambda: [
+            {'id': 3, 'website': '=HYPERLINK(evil)', 'username': 'x',
+             'password': '@risk', 'updated_at': '', 'created_at': ''}]
+        r = bridge.export_csv('EXPORT')
+        assert "'=HYPERLINK(evil)'" in r['csv']
+        assert "'@risk'" in r['csv']
+
+    def test_empty_vault_rejected(self, bridge):
+        bridge.dm.get_user_passwords = lambda: []
+        r = bridge.export_csv('EXPORT')
+        assert r['ok'] is False and '为空' in r['message']
+
+    def test_requires_login(self, monkeypatch):
+        monkeypatch.setattr(bridge_mod, 'DataManager', FakeDataManager)
+        b = Bridge()
+        with pytest.raises(PermissionError):
+            b.export_csv('EXPORT')
+
+    def test_seclog_records_plaintext_export(self, bridge):
+        bridge.export_csv('EXPORT')
+        events = [e.event for e in bridge.seclog.entries()]
+        assert 'csv_plaintext_export' in events
