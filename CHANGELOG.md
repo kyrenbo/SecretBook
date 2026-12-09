@@ -1,5 +1,10 @@
 # 更新日志
 
+## [Unreleased]
+
+### 新增
+- **Web UI 统计卡片**（与桌面版 Ctrl+G 对齐）：导航轨新增「统计」页——`bridge.vault_stats()` API（utils/vault_stats 同口径）+ 六格卡片（总条数/平均强度分/强密码/弱密码/超龄/近7天，语义色随主题）+ API 白名单注册；**webui bridge 层测试首发**（DataManager 打桩：vault_stats 六字段/登录闸/白名单注册/health 与 seclog 回归，215 → 223 tests）
+
 ## [1.8.0] - 2026-12-09
 
 主题发布：「设计系统与工作台」——界面范式革命 + 四层设计令牌全程贯通。
