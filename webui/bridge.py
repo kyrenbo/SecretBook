@@ -26,6 +26,8 @@ except ImportError:   # pragma: no cover
 class Bridge:
     """前端可调用的全部方法（返回 JSON 可序列化结构）"""
 
+    MAX_UNLOCK_ATTEMPTS = 5   # 锁屏连续失败上限，达限升级强制注销（对齐桌面版）
+
     def __init__(self):
         self.dm = DataManager()
         self.seclog = SecurityLog()
@@ -34,6 +36,8 @@ class Bridge:
         self._clear_timer: threading.Timer | None = None
         self.window = None   # main_web 注入（evaluate_js 用）
         self._logged_in_user: str | None = None
+        self._locked = False              # 锁屏状态（真锁定：凭主密码解锁）
+        self._unlock_failures = 0
         self.ui_ready = threading.Event()   # 前端 JS 初始化完成时设置
 
     def ui_ready_ack(self):
@@ -56,11 +60,53 @@ class Bridge:
         if self._logged_in_user:
             self.seclog.record('logout', '退出登录')
         self._logged_in_user = None
+        self._locked = False
+        self._unlock_failures = 0
         return {'ok': True}
+
+    # ---------- 锁屏遮罩（真锁定：只能凭主密码解锁；Esc 不退出） ----------
+
+    def lock(self):
+        """软锁定：保持会话、遮罩全部内容；连续失败达上限升级强制注销"""
+        self._require_login()
+        self._locked = True
+        self._unlock_failures = 0
+        self.seclog.record('lock', '锁屏（手动）')
+        return {'ok': True, 'locked': True, 'user': self._logged_in_user}
+
+    def lock_status(self):
+        return {'locked': self._locked, 'user': self._logged_in_user,
+                'remaining': max(0, self.MAX_UNLOCK_ATTEMPTS - self._unlock_failures)}
+
+    def unlock_attempt(self, password: str):
+        """主密码解锁：成功清零计数；失败计数累加，达上限强制注销防暴力试解"""
+        if not self._locked:
+            return {'ok': True, 'message': '未处于锁定状态'}
+        ok = self.dm.login_user(self._logged_in_user or '', password)
+        if ok:
+            self._locked = False
+            self._unlock_failures = 0
+            self.seclog.record('unlock', '锁屏解锁成功')
+            return {'ok': True}
+        self._unlock_failures += 1
+        remaining = self.MAX_UNLOCK_ATTEMPTS - self._unlock_failures
+        if remaining <= 0:
+            self.seclog.record('logout', '锁屏连续解锁失败达上限，强制注销')
+            self._logged_in_user = None
+            self._locked = False
+            self._unlock_failures = 0
+            return {'ok': False, 'locked_out': True,
+                    'message': '连续失败达上限，已强制注销——请重新登录'}
+        self.seclog.record('lock_fail', f'锁屏解锁失败（剩 {remaining} 次）')
+        return {'ok': False, 'remaining': remaining,
+                'message': f'主密码错误，剩余尝试次数：{remaining}'}
 
     # ---------- 密码条目 ----------
 
     def _require_login(self):
+        if self._locked:
+            # 安全层：锁定时数据类 API 一律拒绝（前端遮罩只是视觉层，可被绕过）
+            raise PermissionError('已锁定——请先输入主密码解锁')
         if not self._logged_in_user:
             raise PermissionError('未登录')
 

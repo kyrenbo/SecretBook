@@ -197,3 +197,20 @@ svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; st
   background:var(--raised); color:var(--text-pri); border:1px solid var(--bd-s);
   padding:10px 22px; border-radius:var(--radius); font-size:12.5px; z-index:99;
   box-shadow:0 8px 30px rgba(0,0,0,.4); }
+
+/* ═══ 锁屏遮罩（固定深色，安全语义优先于主题——对齐桌面版 LOCK_COLORS） ═══ */
+.lock-overlay { position:fixed; inset:0; z-index:200; background:#1e2229;
+  display:flex; align-items:center; justify-content:center; }
+.lock-panel { width:360px; background:#2a2f3a; border:1px solid #3d4450;
+  border-radius:12px; padding:24px 28px; }
+.lock-title { color:#e8eaf0; font-size:18px; font-weight:600; text-align:center; }
+.lock-user { color:#9aa3b2; font-size:13px; text-align:center; margin:4px 0 14px; }
+.lock-input { width:100%; padding:9px 12px; font-size:14px; border-radius:6px;
+  background:#1e2229; color:#e8eaf0; border:1px solid #3d4450; outline:none;
+  transition:border-color 150ms ease; }
+.lock-input:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+.lock-hint { color:#e8a; font-size:12px; min-height:16px; margin:8px 0; text-align:center; }
+.lock-btn { width:100%; padding:9px; border:none; border-radius:6px; cursor:pointer;
+  background:#3b6ea5; color:#fff; font-size:14px; font-weight:600;
+  transition:background-color 150ms ease; }
+.lock-btn:hover { background:#4a7fbb; }

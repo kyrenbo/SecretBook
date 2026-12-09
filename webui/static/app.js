@@ -33,6 +33,9 @@ const api = {
   health_scan: () => call('health_scan'),
   vault_stats: () => call('vault_stats'),
   seclog_tail: () => call('seclog_tail'),
+  lock: () => call('lock'),
+  lock_status: () => call('lock_status'),
+  unlock_attempt: (password) => call('unlock_attempt', { password }),
   heartbeat: () => call('heartbeat'),
   add_entry: (p) => call('add_entry', p),
   update_entry: (p) => call('update_entry', p),
@@ -263,6 +266,52 @@ async function renderStats() {
   $('stats-note').textContent =
     '口径说明：超龄与近 7 天基于 updated_at/created_at；平均强度分 0-4（与强度评估一致）';
 }
+
+/* ═══ 锁屏遮罩 ═══ */
+async function lockNow() {
+  const r = await api.lock();
+  if (r.ok) showLockOverlay(r.user);
+}
+window.lockNow = lockNow;
+
+function showLockOverlay(user) {
+  $('lock-user').textContent = user ? `当前用户：${user}` : '';
+  $('lock-pass').value = '';
+  $('lock-hint').textContent = '';
+  $('lock-overlay').classList.remove('hidden');
+  $('lock-pass').focus();
+}
+
+function hideLockOverlay() {
+  $('lock-overlay').classList.add('hidden');
+}
+
+async function tryUnlock() {
+  const pwd = $('lock-pass').value;
+  if (!pwd) return;
+  const r = await api.unlock_attempt(pwd);
+  if (r.ok) { hideLockOverlay(); toast('已解锁'); return; }
+  $('lock-hint').textContent = r.message || '解锁失败';
+  $('lock-pass').value = '';
+  $('lock-pass').focus();
+  if (r.locked_out) {   // 达上限强制注销 → 回登录页
+    hideLockOverlay();
+    switchToLogin('连续失败达上限，已强制注销——请重新登录');
+  }
+}
+
+function switchToLogin(message) {
+  hideLockOverlay();
+  switchPage('entries');
+  $('login-msg').textContent = message || '';
+  document.querySelectorAll('.page').forEach(el => el.classList.add('hidden'));
+  const loginView = document.querySelector('.login-view');
+  if (loginView) loginView.classList.remove('hidden');
+}
+
+$('lock-unlock-btn').onclick = tryUnlock;
+$('lock-btn').onclick = () => lockNow();
+$('lock-pass').addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock(); });
 
 function locate(id) {
   switchPage('entries');
