@@ -177,6 +177,14 @@ class Bridge:
                               if e.get('totp_secret')),
         }
 
+    # ---------- 库内统计 ----------
+
+    def vault_stats(self):
+        """统计卡片：与桌面版 Ctrl+G 同口径（utils/vault_stats）"""
+        self._require_login()
+        from utils.vault_stats import get_vault_stats
+        return get_vault_stats(self.dm.get_user_passwords())
+
     # ---------- 剪贴板防护 ----------
 
     def _arm_auto_clear(self, secret: str):
