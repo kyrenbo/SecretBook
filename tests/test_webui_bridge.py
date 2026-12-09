@@ -18,7 +18,7 @@ class FakeDataManager:
         self._logged = True   # bridge._require_login 用的是 bridge 自己的标志位
 
     def login_user(self, username, password):
-        return True
+        return password == 'master-pw'
 
     def get_user_passwords(self):
         return [
@@ -75,3 +75,46 @@ class TestHealthScanStillWorks:
     def test_seclog_tail_shape(self, bridge):
         r = bridge.seclog_tail()
         assert 'items' in r and isinstance(r['items'], list)
+
+
+class TestLockOverlay:
+    """锁屏状态机：锁定/解锁/失败计数/达上限强制注销"""
+
+    @pytest.fixture
+    def locked(self, bridge):
+        bridge.lock()
+        return bridge
+
+    def test_lock_engages_and_blocks_data_api(self, locked):
+        assert locked.lock_status()['locked'] is True
+        with pytest.raises(PermissionError, match='已锁定'):
+            locked.list_passwords()   # bridge 层拒绝（前端遮罩可绕过，安全边界在这）
+
+    def test_lock_requires_login(self, monkeypatch):
+        monkeypatch.setattr(bridge_mod, 'DataManager', FakeDataManager)
+        b = Bridge()
+        with pytest.raises(PermissionError, match='未登录'):
+            b.lock()
+
+    def test_unlock_success_restores_api(self, locked):
+        r = locked.unlock_attempt('master-pw')
+        assert r['ok'] is True
+        assert locked.lock_status()['locked'] is False
+        locked.list_passwords()   # 解锁后数据 API 恢复
+
+    def test_unlock_failure_counts_down(self, locked):
+        r = locked.unlock_attempt('wrong')
+        assert r['ok'] is False and r['remaining'] == 4
+        assert locked.lock_status()['remaining'] == 4
+
+    def test_five_failures_forces_logout(self, locked):
+        for _ in range(5):
+            r = locked.unlock_attempt('wrong')
+        assert r['locked_out'] is True
+        assert locked._logged_in_user is None and locked.lock_status()['locked'] is False
+        with pytest.raises(PermissionError, match='未登录'):
+            locked.list_passwords()   # 注销后数据 API 因未登录拒绝
+
+    def test_unlock_when_not_locked(self, bridge):
+        r = bridge.unlock_attempt('master-pw')
+        assert r['ok'] is True and '未处于锁定' in r['message']
