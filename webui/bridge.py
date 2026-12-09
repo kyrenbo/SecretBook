@@ -10,14 +10,17 @@ from __future__ import annotations
 import threading
 import time
 
-import pyperclip
-
 from utils.clipboard_guard import ClipboardGuard
 from utils.data_manager import DataManager
 from utils.health_report import scan_password_health
 from utils.password_tools import evaluate_strength
 from utils.security_log import SecurityLog
 from utils.totp import generate_totp
+
+try:   # headless/无剪贴板环境优雅降级：仅复制功能不可用，其余 API 正常
+    import pyperclip
+except ImportError:   # pragma: no cover
+    pyperclip = None
 
 
 class Bridge:
@@ -96,6 +99,8 @@ class Bridge:
     def copy_field(self, entry_id: int, field: str):
         """复制用户名/密码；密码走 30s 自动清空防护"""
         self._require_login()
+        if pyperclip is None:
+            return {'ok': False, 'message': '当前环境无剪贴板（headless），复制不可用'}
         for pwd in self.dm.get_user_passwords():
             if pwd.get('id') == entry_id:
                 if field == 'password':
