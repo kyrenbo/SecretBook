@@ -140,8 +140,8 @@ class TestCsvExportApi:
             {'id': 3, 'website': '=HYPERLINK(evil)', 'username': 'x',
              'password': '@risk', 'updated_at': '', 'created_at': ''}]
         r = bridge.export_csv('EXPORT')
-        assert "'=HYPERLINK(evil)'" in r['csv']
-        assert "'@risk'" in r['csv']
+        assert "\"'=HYPERLINK(evil)\"" in r['csv']   # sanitize 前缀在 QUOTE_ALL 字段值内
+        assert "\"'@risk\"" in r['csv']
 
     def test_empty_vault_rejected(self, bridge):
         bridge.dm.get_user_passwords = lambda: []
