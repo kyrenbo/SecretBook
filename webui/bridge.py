@@ -228,6 +228,32 @@ class Bridge:
                               if e.get('totp_secret')),
         }
 
+    # ---------- CSV 明文导出（高风险：三段式确认的服务端终态） ----------
+
+    CONFIRM_WORD = 'EXPORT'   # 与桌面版 csv_warning_dialog 一致（区分大小写）
+
+    def export_csv(self, confirm_word: str):
+        """明文 CSV 导出：确认词校验 + build_csv（含公式注入防护）+ seclog 记录。
+
+        三段式的前两段（风险告知/勾选确认）在前端对话框完成；本方法只认
+        确认词——与服务端校验同构，绕过前端直接 fetch 也过不了这关。
+        """
+        self._require_login()
+        if confirm_word != self.CONFIRM_WORD:
+            self.seclog.record('login_fail', 'CSV 导出确认词错误')
+            return {'ok': False,
+                    'message': f'确认词不匹配（区分大小写，需输入 {self.CONFIRM_WORD}）'}
+        passwords = self.dm.get_user_passwords()
+        if not passwords:
+            return {'ok': False, 'message': '密码库为空，无可导出内容'}
+        from utils.csv_export import build_csv
+        csv_text = build_csv(passwords)
+        self.seclog.record('csv_plaintext_export',
+                           f'导出 {len(passwords)} 条明文 CSV')
+        return {'ok': True, 'csv': csv_text,
+                'filename': f"secretbook-export-{time.strftime('%Y%m%d-%H%M%S')}.csv",
+                'count': len(passwords)}
+
     # ---------- 库内统计 ----------
 
     def vault_stats(self):
