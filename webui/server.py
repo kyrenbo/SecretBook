@@ -18,7 +18,7 @@ _STATIC = Path(__file__).resolve().parent / 'static'
 
 API_WHITELIST = (
     'login', 'logout', 'list_passwords', 'get_entry', 'copy_field',
-    'totp_code', 'health_scan', 'seclog_tail',
+    'totp_code', 'health_scan', 'seclog_tail', 'vault_stats',
     'add_entry', 'update_entry', 'delete_entry',
 )
 

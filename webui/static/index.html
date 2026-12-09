@@ -30,6 +30,8 @@
       <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 12l2 2 4-4"/></svg></div>
     <div class="rail-btn" data-nav="health" title="健康">
       <svg viewBox="0 0 24 24"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg></div>
+    <div class="rail-btn" data-nav="stats" title="统计">
+      <svg viewBox="0 0 24 24"><path d="M5 20V10m7 10V4m7 16v-7"/></svg></div>
     <div class="rail-btn" data-nav="logs" title="日志">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 3"/></svg></div>
     <div class="rail-spacer"></div>
@@ -63,6 +65,13 @@
   <section class="page hidden" id="page-health">
     <header class="topbar"><span class="page-title">安全总览</span></header>
     <div class="dash" id="dash"></div>
+  </section>
+
+  <!-- 统计页 -->
+  <section class="page hidden" id="page-stats">
+    <header class="topbar"><span class="page-title">密码库统计</span></header>
+    <div class="dash"><div class="cards" id="stats-cards"></div>
+      <p class="empty-hint" id="stats-note"></p></div>
   </section>
 
   <!-- 日志页 -->
