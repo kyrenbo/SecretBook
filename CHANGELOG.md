@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 新增
+- **Web UI 锁屏遮罩**（与桌面版 Ctrl+L 对齐）：导航轨「锁屏」按钮一键软锁定——固定深色遮罩覆盖全部内容（安全语义优先于主题，浅色下也"遮"得住）；主密码解锁；**bridge 层安全边界**：锁定时数据类 API 一律拒绝（前端遮罩可绕过，层拒绝才是硬防线）；连续失败 5 次升级强制注销防暴力试解（对齐桌面版）；seclog 记录 lock/lock_fail/unlock 事件；状态机 6 项测试（223 → 229 tests）
 - **Web UI 统计卡片**（与桌面版 Ctrl+G 对齐）：导航轨新增「统计」页——`bridge.vault_stats()` API（utils/vault_stats 同口径）+ 六格卡片（总条数/平均强度分/强密码/弱密码/超龄/近7天，语义色随主题）+ API 白名单注册；**webui bridge 层测试首发**（DataManager 打桩：vault_stats 六字段/登录闸/白名单注册/health 与 seclog 回归，215 → 223 tests）
 
 ## [1.8.0] - 2026-12-09
