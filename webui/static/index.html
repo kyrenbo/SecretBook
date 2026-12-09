@@ -35,6 +35,8 @@
     <div class="rail-btn" data-nav="logs" title="日志">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 3"/></svg></div>
     <div class="rail-spacer"></div>
+    <div class="rail-btn" id="csv-export-btn" title="导出明文 CSV（三段式强警告）">
+      <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 21h16"/></svg></div>
     <div class="rail-btn" id="lock-btn" title="锁屏（真锁定：凭主密码解锁）">
       <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></div>
     <div class="rail-btn" id="theme-toggle" title="浅色/深色">
@@ -81,6 +83,14 @@
     <header class="topbar"><span class="page-title">安全日志（内存时间线）</span></header>
     <div class="logs" id="logs"></div>
   </section>
+</div>
+
+<!-- ═══ CSV 明文导出（三段式强警告） ═══ -->
+<div id="csv-modal" class="quick hidden">
+  <div class="quick-card form-card">
+    <div class="form-head">导出明文 CSV</div>
+    <div class="form-body" id="csv-stage"></div>
+  </div>
 </div>
 
 <!-- ═══ Ctrl+K 快速搜索 ═══ -->

@@ -214,3 +214,9 @@ svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; st
   background:#3b6ea5; color:#fff; font-size:14px; font-weight:600;
   transition:background-color 150ms ease; }
 .lock-btn:hover { background:#4a7fbb; }
+
+/* ═══ CSV 导出三段式（风险文案用 danger 族语义色） ═══ */
+.csv-warn { background:var(--danger-soft); border:2px solid var(--danger);
+  border-radius:var(--radius); padding:14px; font-size:13px; line-height:1.8; }
+.csv-row { display:flex; gap:8px; margin-top:12px; }
+.csv-row .btn { flex:1; }
