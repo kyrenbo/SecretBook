@@ -1,11 +1,19 @@
 # 更新日志
 
-## [Unreleased]
+## [1.9.0] - 2026-12-10
+
+主题发布：「Web 对齐」——Web 版与桌面版功能面拉平（统计/锁屏/CSV 三缺口补齐）。
 
 ### 新增
 - **Web UI CSV 明文导出**（与桌面版三段式对齐）：导航轨「导出 CSV」按钮——三段式强警告对话框（风险告知→勾选确认→输入确认词 EXPORT）+ `bridge.export_csv()`（确认词服务端校验——绕过前端直接 fetch 也过不了；复用桌面版 `build_csv` 公式注入防护；seclog 记录 csv_plaintext_export 事件）+ Blob 下载（BOM 前缀，Excel 直接打开）；API 6 项测试（229 → 235 tests）
 - **Web UI 锁屏遮罩**（与桌面版 Ctrl+L 对齐）：导航轨「锁屏」按钮一键软锁定——固定深色遮罩覆盖全部内容（安全语义优先于主题，浅色下也"遮"得住）；主密码解锁；**bridge 层安全边界**：锁定时数据类 API 一律拒绝（前端遮罩可绕过，层拒绝才是硬防线）；连续失败 5 次升级强制注销防暴力试解（对齐桌面版）；seclog 记录 lock/lock_fail/unlock 事件；状态机 6 项测试（223 → 229 tests）
 - **Web UI 统计卡片**（与桌面版 Ctrl+G 对齐）：导航轨新增「统计」页——`bridge.vault_stats()` API（utils/vault_stats 同口径）+ 六格卡片（总条数/平均强度分/强密码/弱密码/超龄/近7天，语义色随主题）+ API 白名单注册；**webui bridge 层测试首发**（DataManager 打桩：vault_stats 六字段/登录闸/白名单注册/health 与 seclog 回归，215 → 223 tests）
+
+### 修复
+- **pyperclip 隐藏依赖治理**：pyperclip 声明进 dependencies + bridge.py ImportError 容错（headless 环境复制优雅降级返回结构化提示）——webui 测试首发时咬出的 CI 全矩阵红根因
+
+### 测试
+- 215 → 235 tests（webui bridge 层从零到 16 项：统计/锁屏/导出/白名单/回归）
 
 ## [1.8.0] - 2026-12-09
 
