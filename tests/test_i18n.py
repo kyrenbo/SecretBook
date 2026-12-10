@@ -38,12 +38,16 @@ class TestSwitching:
         with pytest.raises(ValueError, match='未知语言'):
             manager.set_language('fr')
 
-    def test_signal_emitted_only_on_change(self, manager):
+    def test_callback_emitted_only_on_change(self, manager):
+        import utils.i18n as i18n_mod
         fired = []
-        manager.language_changed.connect(fired.append)
-        manager.set_language('en')
-        manager.set_language('en')   # 同语言不重复广播
-        assert fired == ['en']
+        i18n_mod.on_language_changed(fired.append)
+        try:
+            manager.set_language('en')
+            manager.set_language('en')   # 同语言不重复广播
+            assert fired == ['en']
+        finally:
+            i18n_mod._listeners.remove(fired.append)
 
     def test_default_is_zh(self):
         assert DEFAULT_LANGUAGE == 'zh'

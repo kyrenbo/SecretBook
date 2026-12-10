@@ -3,12 +3,11 @@
 设计取舍（诚实边界）：
 - 采用**查表翻译**（LOCALES dict）而非 Qt tr()/.ts 工具链——自研项目无翻译团队，
   查表可测试、无 lrelease 工具链依赖、切换即时生效（QTranslator 需重载 UI）
+- **零 Qt 依赖**：本模块纯 Python（CI 只装 4 个包无 PySide6，模块级 import Qt
+  会让测试收集期炸——PR#47 pyperclip 同款教训）；语言变化用回调列表广播
 - key 缺失时回退中文源文案（zh 是源语言，en 逐步补齐）——**宁缺毋假**
-- 语言变化通过 Qt 信号广播，已渲染 UI 由各模块自行订阅重刷（与 ThemeManager 同模式）
 """
 from __future__ import annotations
-
-from PySide6.QtCore import QObject, Signal
 
 DEFAULT_LANGUAGE = 'zh'
 
@@ -35,14 +34,24 @@ LOCALES: dict[str, dict[str, str]] = {
     },
 }
 
+# 语言变化监听（纯回调列表；UI 层注册时自行包装 Qt 逻辑）
+_listeners: list = []
 
-class LanguageManager(QObject):
-    """当前语言 + 变化广播（ThemeManager 同模式：订阅方自行重刷）"""
 
-    language_changed = Signal(str)
+def on_language_changed(callback) -> None:
+    """注册语言变化监听（无去重：同函数重复注册会收到多次回调）"""
+    _listeners.append(callback)
+
+
+def _emit_language_changed(lang: str) -> None:
+    for cb in _listeners:
+        cb(lang)
+
+
+class LanguageManager:
+    """当前语言 + 变化广播"""
 
     def __init__(self):
-        super().__init__()
         self._current = DEFAULT_LANGUAGE
 
     def current(self) -> str:
@@ -55,7 +64,7 @@ class LanguageManager(QObject):
         changed = lang != self._current
         self._current = lang
         if changed:
-            self.language_changed.emit(lang)
+            _emit_language_changed(lang)
 
     def t(self, key: str) -> str:
         """查表翻译：en 缺条目 → 回退中文源文案（key 即中文）"""
