@@ -38,6 +38,7 @@ class Bridge:
         self._logged_in_user: str | None = None
         self._locked = False              # 锁屏状态（真锁定：凭主密码解锁）
         self._unlock_failures = 0
+        self._last_export: dict | None = None   # 最近一次明文导出（内存态，重启清零）
         self.ui_ready = threading.Event()   # 前端 JS 初始化完成时设置
 
     def ui_ready_ack(self):
@@ -250,9 +251,16 @@ class Bridge:
         csv_text = build_csv(passwords)
         self.seclog.record('csv_plaintext_export',
                            f'导出 {len(passwords)} 条明文 CSV')
+        self._last_export = {'count': len(passwords),
+                             'at': time.strftime('%Y-%m-%d %H:%M:%S')}
         return {'ok': True, 'csv': csv_text,
                 'filename': f"secretbook-export-{time.strftime('%Y%m%d-%H%M%S')}.csv",
                 'count': len(passwords)}
+
+    def export_state(self):
+        """最近一次明文导出的内存态（供前端持久警示条；进程重启即清零）"""
+        self._require_login()
+        return {'recent': self._last_export}
 
     # ---------- 库内统计 ----------
 

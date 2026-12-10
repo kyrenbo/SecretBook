@@ -158,3 +158,31 @@ class TestCsvExportApi:
         bridge.export_csv('EXPORT')
         events = [e.event for e in bridge.seclog.entries()]
         assert 'csv_plaintext_export' in events
+
+
+class TestExportState:
+    """导出持久警示条的状态查询（内存态，重启清零）"""
+
+    def test_initial_state_is_none(self, bridge):
+        assert bridge.export_state() == {'recent': None}
+
+    def test_state_reflects_last_export(self, bridge):
+        bridge.export_csv('EXPORT')
+        recent = bridge.export_state()['recent']
+        assert recent['count'] == 2 and 'at' in recent
+
+    def test_state_updates_on_re_export(self, bridge):
+        bridge.export_csv('EXPORT')
+        bridge.dm.get_user_passwords = lambda: []
+        r = bridge.export_csv('EXPORT')   # 空库被拒——状态应保持第一次的
+        assert r['ok'] is False
+        assert bridge.export_state()['recent']['count'] == 2
+
+    def test_requires_login(self, monkeypatch):
+        monkeypatch.setattr(bridge_mod, 'DataManager', FakeDataManager)
+        b = Bridge()
+        with pytest.raises(PermissionError):
+            b.export_state()
+
+    def test_whitelisted_in_server(self):
+        assert 'export_state' in API_WHITELIST

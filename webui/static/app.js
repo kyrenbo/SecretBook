@@ -33,6 +33,7 @@ const api = {
   health_scan: () => call('health_scan'),
   vault_stats: () => call('vault_stats'),
   export_csv: (confirm_word) => call('export_csv', { confirm_word }),
+  export_state: () => call('export_state'),
   seclog_tail: () => call('seclog_tail'),
   lock: () => call('lock'),
   lock_status: () => call('lock_status'),
@@ -78,6 +79,7 @@ function switchPage(name) {
   });
   if (name === 'health') renderHealth();
   if (name === 'stats') renderStats();
+  if (name === 'entries') refreshExportBanner();
   if (name === 'logs') renderLogs();
 }
 
@@ -327,7 +329,31 @@ async function doCsvExport() {
   a.click();
   URL.revokeObjectURL(url);
   toast(`已导出 ${r.count} 条明文 CSV——请妥善保管或及时删除`);
+  refreshExportBanner();
 }
+
+/* ═══ 明文导出持久警示条（当日常驻，可收起） ═══ */
+let exportBannerDismissed = false;
+
+async function refreshExportBanner() {
+  try {
+    const r = await api.export_state();
+    const recent = r.recent;
+    if (recent && !exportBannerDismissed) {
+      $('export-banner-text').textContent =
+        `⚠️ ${recent.at} 已导出 ${recent.count} 条明文密码 CSV——` +
+        '文件未加密，请及时删除或移入加密存储';
+      $('export-banner').classList.remove('hidden');
+    } else {
+      $('export-banner').classList.add('hidden');
+    }
+  } catch (e) { /* 未登录等场景静默 */ }
+}
+
+$('export-banner-close').onclick = () => {
+  exportBannerDismissed = true;
+  $('export-banner').classList.add('hidden');
+};
 
 /* ═══ 锁屏遮罩 ═══ */
 async function lockNow() {
