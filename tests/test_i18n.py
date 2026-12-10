@@ -1,6 +1,7 @@
 """多语言基建测试——查表翻译/回退/切换信号/未知语言（宁缺毋假原则）"""
 import sys
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -92,3 +93,24 @@ class TestQtFreeBoundary:
             sys.meta_path.remove(blocker)
             sys.modules.pop('utils.i18n', None)
             sys.modules.pop('utils', None)
+
+
+class TestMenuCoverage:
+    """菜单埋点守口：MenuManager 的菜单文案 key 必须在 en 表登记"""
+
+    MENU_KEYS: ClassVar[list[str]] = [
+        '工具', '🏥 密码健康报告', '📄 导出 CSV（明文，高危）',
+        '📥 从 KeePass CSV 导入…', '📊 密码库统计', '🛡️ 安全日志',
+        '设置', '空闲自动锁定', '不启用',
+    ]
+
+    def test_all_menu_keys_registered_in_en(self):
+        missing = [k for k in self.MENU_KEYS if k not in LOCALES['en']]
+        assert not missing, f'en 表缺菜单 key: {missing}'
+
+    def test_menu_keys_source_matches(self):
+        """en 表 key 必须与 MenuManager 源码里的菜单文案逐字一致（防改文案漏改表）"""
+        src = (Path(__file__).resolve().parent.parent
+               / 'ui/components/menu_manager.py').read_text(encoding='utf-8')
+        for key in self.MENU_KEYS:
+            assert key in src, f'MenuManager 源码已不含菜单文案: {key}（文案改了要同步 en 表）'
