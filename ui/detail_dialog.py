@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from utils import design_tokens
+from utils.i18n import t as _t
 from utils.icon_manager import IconManager
 from utils.styles import StyleManager, ThemeManager
 from utils.totp import generate_totp, seconds_remaining
@@ -104,7 +105,7 @@ class EntryDetailDialog(QDialog):
         row.setContentsMargins(12, 8, 12, 8)
         row.setSpacing(10)
 
-        label_widget = QLabel('验证码')
+        label_widget = QLabel(_t('验证码'))
         label_widget.setFixedWidth(70)
         label_widget.setStyleSheet(
             f'color: {info}; font-size: 12px; border: none; background: transparent;')
@@ -160,7 +161,7 @@ class EntryDetailDialog(QDialog):
         row.setContentsMargins(12, 8, 12, 8)
         row.setSpacing(10)
 
-        label_widget = QLabel(label)
+        label_widget = QLabel(_t(label))
         label_widget.setFixedWidth(70)
         label_widget.setStyleSheet(
             f'color: {design_tokens.color(theme, "text.muted")};'

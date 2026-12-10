@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from utils import design_tokens
+from utils.i18n import t
 from utils.icon_manager import IconManager
 from utils.styles import StyleManager, ThemeManager
 
@@ -65,7 +66,7 @@ class CsvWarningDialog(QDialog):
     def _show_stage1(self):
         self._clear()
         self._stage = 1
-        self.layout_root.addWidget(self._base_title('⚠️ 这将导出完全明文的密码'))
+        self.layout_root.addWidget(self._base_title(t('⚠️ 这将导出完全明文的密码')))
 
         body = QLabel(
             f'<div style="background:{design_tokens.color(ThemeManager.current(), "status.danger.soft")};'
@@ -87,17 +88,17 @@ class CsvWarningDialog(QDialog):
     def _show_stage2(self):
         self._clear()
         self._stage = 2
-        self.layout_root.addWidget(self._base_title('请确认你了解以下风险'))
+        self.layout_root.addWidget(self._base_title(t('请确认你了解以下风险')))
 
-        self.ack_check = QCheckBox('我了解导出的 CSV 文件包含全部密码明文，'
-                                   '并自行承担保管责任')
+        self.ack_check = QCheckBox(t('我了解导出的 CSV 文件包含全部密码明文，'
+                                     '并自行承担保管责任'))
         self.ack_check.setStyleSheet('font-size: 13px;')
         self.layout_root.addWidget(self.ack_check)
         self.ack_check.toggled.connect(
             lambda checked: self.continue_btn.setEnabled(checked))
 
         self.layout_root.addStretch()
-        self.continue_btn = QPushButton('继续')
+        self.continue_btn = QPushButton(t('继续'))
         self.continue_btn.setEnabled(False)
         self.continue_btn.clicked.connect(self._show_stage3)
         self._add_nav_buttons(custom_extra=self.continue_btn)
@@ -107,9 +108,9 @@ class CsvWarningDialog(QDialog):
     def _show_stage3(self):
         self._clear()
         self._stage = 3
-        self.layout_root.addWidget(self._base_title('最后一步：输入确认词'))
+        self.layout_root.addWidget(self._base_title(t('最后一步：输入确认词')))
 
-        hint = QLabel(f'输入 {_CONFIRM_WORD}（区分大小写）以解锁导出：')
+        hint = QLabel(t(f'输入 {_CONFIRM_WORD}（区分大小写）以解锁导出：'))
         hint.setWordWrap(True)
         self.layout_root.addWidget(hint)
 
