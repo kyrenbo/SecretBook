@@ -13,7 +13,7 @@ class SecretBookApp:
     def __init__(self):
         self.app = QApplication(sys.argv)
         self.app.setApplicationName('密码本')
-        self.app.setApplicationVersion('1.8.0')
+        self.app.setApplicationVersion('1.9.0')
 
         self.data_manager = DataManager()
 
