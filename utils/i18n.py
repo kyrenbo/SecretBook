@@ -31,6 +31,14 @@ LOCALES: dict[str, dict[str, str]] = {
         '密码库统计': 'Vault statistics',
         '安全日志': 'Security log',
         '空闲自动锁定': 'Idle auto-lock',
+        # 工具菜单 action（含 emoji 前缀，key 与源文案逐字一致）
+        '🏥 密码健康报告': '🏥 Password health report',
+        '📄 导出 CSV（明文，高危）': '📄 Export CSV (plaintext, high risk)',
+        '📥 从 KeePass CSV 导入…': '📥 Import from KeePass CSV…',
+        '📊 密码库统计': '📊 Vault statistics',
+        '🛡️ 安全日志': '🛡️ Security log',
+        # 设置菜单
+        '不启用': 'Disabled',
     },
 }
 

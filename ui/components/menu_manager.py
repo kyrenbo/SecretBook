@@ -2,6 +2,7 @@ from PySide6.QtCore import QObject, QSettings, Signal
 from PySide6.QtGui import QAction, QActionGroup
 
 from utils import design_tokens
+from utils.i18n import t
 from utils.styles import ThemeManager
 
 
@@ -49,37 +50,37 @@ class MenuManager(QObject):
 
     def create_tools_menu(self, menubar):
         """创建工具菜单"""
-        tools_menu = menubar.addMenu('工具')
+        tools_menu = menubar.addMenu(t('工具'))
 
-        health_action = QAction('🏥 密码健康报告', self.main_window)
+        health_action = QAction(t('🏥 密码健康报告'), self.main_window)
         health_action.setShortcut('Ctrl+H')
         health_action.triggered.connect(self.health_report_requested.emit)
         tools_menu.addAction(health_action)
 
         tools_menu.addSeparator()
 
-        csv_action = QAction('📄 导出 CSV（明文，高危）', self.main_window)
+        csv_action = QAction(t('📄 导出 CSV（明文，高危）'), self.main_window)
         csv_action.triggered.connect(self.export_csv_requested.emit)
         tools_menu.addAction(csv_action)
 
-        keepass_action = QAction('📥 从 KeePass CSV 导入…', self.main_window)
+        keepass_action = QAction(t('📥 从 KeePass CSV 导入…'), self.main_window)
         keepass_action.triggered.connect(self.import_keepass_requested.emit)
         tools_menu.addAction(keepass_action)
 
-        stats_action = QAction('📊 密码库统计', self.main_window)
+        stats_action = QAction(t('📊 密码库统计'), self.main_window)
         stats_action.setShortcut('Ctrl+G')
         stats_action.triggered.connect(self.stats_requested.emit)
         tools_menu.addAction(stats_action)
 
-        seclog_action = QAction('🛡️ 安全日志', self.main_window)
+        seclog_action = QAction(t('🛡️ 安全日志'), self.main_window)
         seclog_action.triggered.connect(self.seclog_requested.emit)
         tools_menu.addAction(seclog_action)
 
     def create_settings_menu(self, menubar):
         """创建设置菜单"""
-        settings_menu = menubar.addMenu('设置')
+        settings_menu = menubar.addMenu(t('设置'))
 
-        auto_lock_menu = settings_menu.addMenu('空闲自动锁定')
+        auto_lock_menu = settings_menu.addMenu(t('空闲自动锁定'))
 
         self._lock_group = QActionGroup(self.main_window)
         self._lock_group.setExclusive(True)   # 单选互斥（原为 QAction 死代码，首次运行时冒烟揪出）
@@ -87,7 +88,7 @@ class MenuManager(QObject):
         settings = QSettings('SecretBook', 'AppSettings')
         current = int(settings.value('auto_lock_minutes', 10))
 
-        options = [(0, '不启用'), (5, '5 分钟'), (10, '10 分钟'),
+        options = [(0, t('不启用')), (5, '5 分钟'), (10, '10 分钟'),
                    (15, '15 分钟'), (30, '30 分钟')]
         for minutes, label in options:
             action = QAction(label, self.main_window)
