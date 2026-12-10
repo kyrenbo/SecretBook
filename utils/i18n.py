@@ -1,0 +1,78 @@
+"""多语言基建（i18n 立项第一支柱）。
+
+设计取舍（诚实边界）：
+- 采用**查表翻译**（LOCALES dict）而非 Qt tr()/.ts 工具链——自研项目无翻译团队，
+  查表可测试、无 lrelease 工具链依赖、切换即时生效（QTranslator 需重载 UI）
+- key 缺失时回退中文源文案（zh 是源语言，en 逐步补齐）——**宁缺毋假**
+- 语言变化通过 Qt 信号广播，已渲染 UI 由各模块自行订阅重刷（与 ThemeManager 同模式）
+"""
+from __future__ import annotations
+
+from PySide6.QtCore import QObject, Signal
+
+DEFAULT_LANGUAGE = 'zh'
+
+LOCALES: dict[str, dict[str, str]] = {
+    'zh': {},   # 中文 = 源语言：key 即中文文案本身，zh 表恒空（t() 直接回退 key）
+    'en': {
+        # 登录页（key = 中文源文案）
+        '🔐 密码管理': '🔐 Password Manager',
+        '用户名:': 'Username:',
+        '密码:': 'Password:',
+        '记住密码': 'Remember password',
+        '登录': 'Unlock Vault',
+        '用户名或主密码错误': 'Incorrect username or master password',
+        # 菜单
+        '文件': 'File',
+        '工具': 'Tools',
+        '设置': 'Settings',
+        '健康报告': 'Health report',
+        '导出明文 CSV…': 'Export plaintext CSV…',
+        '导入 KeePass CSV…': 'Import KeePass CSV…',
+        '密码库统计': 'Vault statistics',
+        '安全日志': 'Security log',
+        '空闲自动锁定': 'Idle auto-lock',
+    },
+}
+
+
+class LanguageManager(QObject):
+    """当前语言 + 变化广播（ThemeManager 同模式：订阅方自行重刷）"""
+
+    language_changed = Signal(str)
+
+    def __init__(self):
+        super().__init__()
+        self._current = DEFAULT_LANGUAGE
+
+    def current(self) -> str:
+        return self._current
+
+    def set_language(self, lang: str):
+        """切换语言；未知语言抛 ValueError（宁缺毋假，不静默回退）"""
+        if lang not in LOCALES:
+            raise ValueError(f'未知语言: {lang!r}（可用: {sorted(LOCALES)}）')
+        changed = lang != self._current
+        self._current = lang
+        if changed:
+            self.language_changed.emit(lang)
+
+    def t(self, key: str) -> str:
+        """查表翻译：en 缺条目 → 回退中文源文案（key 即中文）"""
+        return LOCALES.get(self._current, {}).get(key) or LOCALES[DEFAULT_LANGUAGE].get(key) or key
+
+
+_manager = LanguageManager()
+
+
+def t(key: str) -> str:
+    """模块级便捷入口（单例语义，SecretBook 单窗口应用）"""
+    return _manager.t(key)
+
+
+def set_language(lang: str):
+    _manager.set_language(lang)
+
+
+def manager() -> LanguageManager:
+    return _manager
