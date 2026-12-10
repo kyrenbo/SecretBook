@@ -39,6 +39,16 @@ LOCALES: dict[str, dict[str, str]] = {
         '🛡️ 安全日志': '🛡️ Security log',
         # 设置菜单
         '不启用': 'Disabled',
+        # 详情对话框
+        '详情': 'Details',
+        '网站/应用': 'Website / App',
+        '分类': 'Category',
+        '账号': 'Username',
+        '密码': 'Password',
+        '网址': 'URL',
+        '备注': 'Notes',
+        '验证码': 'TOTP Code',
+        '（空）': '(empty)',
     },
 }
 
