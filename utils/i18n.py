@@ -49,6 +49,14 @@ LOCALES: dict[str, dict[str, str]] = {
         '备注': 'Notes',
         '验证码': 'TOTP Code',
         '（空）': '(empty)',
+        # CSV 导出三段式
+        '⚠️ 这将导出完全明文的密码': '⚠️ This will export all passwords in plaintext',
+        '请确认你了解以下风险': 'Please confirm you understand the risks',
+        '最后一步：输入确认词': 'Final step: type the confirmation word',
+        '我了解导出的 CSV 文件包含全部密码明文，并自行承担保管责任':
+            'I understand the exported CSV contains all passwords in plaintext '
+            'and I am responsible for its safekeeping',
+        '继续': 'Continue',
     },
 }
 
