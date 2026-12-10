@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 
 from utils import design_tokens
 from utils.data_manager import DataManager
+from utils.i18n import t as _t
 from utils.icon_manager import IconManager
 from utils.security_log import SecurityLog
 from utils.styles import StyleManager, ThemeManager
@@ -56,7 +57,7 @@ class LoginDialog(QDialog):
         layout.setContentsMargins(30, 30, 30, 30)
 
         # 标题
-        title = QLabel('🔐 密码管理')
+        title = QLabel(_t('🔐 密码管理'))
         title.setAlignment(Qt.AlignCenter)
         title.setFont(QFont('Microsoft YaHei', 20, QFont.Bold))
         title.setStyleSheet(f"color: {_c('text.secondary')};")
@@ -67,7 +68,7 @@ class LoginDialog(QDialog):
         form_layout.setSpacing(7)
 
         # 用户名标签
-        username_label = QLabel('用户名:')
+        username_label = QLabel(_t('用户名:'))
         username_label.setFont(QFont('Microsoft YaHei', 12))
         username_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
 
@@ -76,7 +77,7 @@ class LoginDialog(QDialog):
         form_layout.addRow(username_label, self.username_edit)
 
         # 密码标签
-        password_label = QLabel('密码:')
+        password_label = QLabel(_t('密码:'))
         password_label.setFont(QFont('Microsoft YaHei', 12))
         password_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
 
@@ -91,7 +92,7 @@ class LoginDialog(QDialog):
         remember_layout = QVBoxLayout()
         remember_layout.setSpacing(8)
 
-        self.remember_password_cb = QCheckBox('记住密码')
+        self.remember_password_cb = QCheckBox(_t('记住密码'))
         self.remember_password_cb.setFont(QFont('Microsoft YaHei', 10))
         t = design_tokens.tokens(ThemeManager.current())
         stylesheet = f"""

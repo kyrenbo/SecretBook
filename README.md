@@ -105,7 +105,7 @@ ruff check .  # 代码检查
 - [x] v1.6.0 安全主题：剪贴板残留防护 / KeePass CSV 导入 / 锁屏遮罩 / 防肩窥 / 安全日志 / 统计卡片
 - [x] v1.8.0 设计系统与工作台：SDS 四层设计令牌（light/dark 即时切换）/ 界面重构 v2 三栏工作台 / 健康仪表盘页 / Ctrl+K 快速搜索 / 主题色硬编码清零（97 迁移 + 9 语义豁免）
 - [x] v1.9.0 Web 对齐：Web 版与桌面版功能面拉平——统计卡片 / 锁屏遮罩 / CSV 明文导出（三段式强警告）；webui bridge 层测试从零到 16 项
-- [ ] 多语言支持（i18n）
+- [ ] 多语言支持（i18n）——**基建已落地**（查表翻译 LanguageManager + 登录页埋点示范）；待铺全量埋点与 en 翻译补齐
 
 欢迎在 [Issues](https://github.com/kyrenbo/SecretBook/issues) 中提出建议。
 
