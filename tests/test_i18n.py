@@ -65,3 +65,30 @@ class TestLocaleIntegrity:
         zh_chars = re.compile(r'[\u4e00-\u9fff]')
         bad = [k for k, v in LOCALES['en'].items() if zh_chars.search(v)]
         assert not bad, f'en 表混入中文值: {bad}'
+
+
+class TestQtFreeBoundary:
+    """utils 纯逻辑模块必须零 Qt 依赖（CI 只装 4 包无 PySide6）"""
+
+    def test_utils_i18n_module_imports_without_pyside6(self):
+        """屏蔽 PySide6 后 utils.i18n 仍可 import（零 Qt 依赖）"""
+        import sys
+
+        class _Blocker:
+            def find_module(self, name, path=None):
+                if name == 'PySide6' or name.startswith('PySide6.'):
+                    return self
+
+            def load_module(self, name):
+                raise ImportError('blocked: ' + name)
+
+        blocker = _Blocker()
+        sys.meta_path.insert(0, blocker)
+        try:
+            sys.modules.pop('utils.i18n', None)
+            sys.modules.pop('utils', None)
+            import utils.i18n  # noqa: F401
+        finally:
+            sys.meta_path.remove(blocker)
+            sys.modules.pop('utils.i18n', None)
+            sys.modules.pop('utils', None)
