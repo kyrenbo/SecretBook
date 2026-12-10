@@ -114,3 +114,31 @@ class TestMenuCoverage:
                / 'ui/components/menu_manager.py').read_text(encoding='utf-8')
         for key in self.MENU_KEYS:
             assert key in src, f'MenuManager 源码已不含菜单文案: {key}（文案改了要同步 en 表）'
+
+
+class TestRound3Coverage:
+    """第三轮埋点守口：详情对话框与 CSV 导出域 key 全登记"""
+
+    DETAIL_KEYS: ClassVar[list[str]] = ['详情', '网站/应用', '分类', '账号', '密码', '网址', '备注',
+                   '验证码', '（空）']
+    CSV_KEYS: ClassVar[list[str]] = ['⚠️ 这将导出完全明文的密码', '请确认你了解以下风险',
+                '最后一步：输入确认词', '我了解导出的 CSV 文件包含全部密码明文，并自行承担保管责任',
+                '继续']
+
+    def test_detail_keys_registered(self):
+        missing = [k for k in self.DETAIL_KEYS if k not in LOCALES['en']]
+        assert not missing, f'en 表缺详情域 key: {missing}'
+
+    def test_csv_keys_registered(self):
+        missing = [k for k in self.CSV_KEYS if k not in LOCALES['en']]
+        assert not missing, f'en 表缺 CSV 域 key: {missing}'
+
+    def test_dialog_sources_match(self):
+        """详情/CSV 对话框源码里的文案 key 必须与 en 表一致（防改文案漏改表）"""
+        ui_dir = Path(__file__).resolve().parent.parent / 'ui'
+        for fname, keys in (('detail_dialog.py', self.DETAIL_KEYS),
+                            ('csv_warning_dialog.py', self.CSV_KEYS)):
+            src = (ui_dir / fname).read_text(encoding='utf-8')
+            for key in keys:
+                # 源码里可能被拆成多行字符串拼接——用首段（前 12 字符）锚定
+                assert key[:12] in src, f'{fname} 源码已不含文案: {key}（改了要同步 en 表）'
