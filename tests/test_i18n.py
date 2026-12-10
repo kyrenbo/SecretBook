@@ -1,0 +1,63 @@
+"""多语言基建测试——查表翻译/回退/切换信号/未知语言（宁缺毋假原则）"""
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from utils.i18n import (
+    DEFAULT_LANGUAGE,
+    LOCALES,
+    LanguageManager,
+)
+
+
+@pytest.fixture
+def manager():
+    return LanguageManager()   # 独立实例（不污染模块级单例）
+
+
+class TestLookup:
+    def test_zh_returns_key_itself(self, manager):
+        """zh = 源语言：key 即中文文案，t() 直接返回 key"""
+        assert manager.t('用户名:') == '用户名:'
+
+    def test_en_lookup(self, manager):
+        manager.set_language('en')
+        assert manager.t('用户名:') == 'Username:'
+
+    def test_missing_en_entry_falls_back_to_zh(self, manager):
+        """en 表缺条目 → 回退中文源文案（宁缺毋假，不造假翻译）"""
+        manager.set_language('en')
+        assert manager.t('菜单里没有的文案') == '菜单里没有的文案'
+
+
+class TestSwitching:
+    def test_set_unknown_language_raises(self, manager):
+        with pytest.raises(ValueError, match='未知语言'):
+            manager.set_language('fr')
+
+    def test_signal_emitted_only_on_change(self, manager):
+        fired = []
+        manager.language_changed.connect(fired.append)
+        manager.set_language('en')
+        manager.set_language('en')   # 同语言不重复广播
+        assert fired == ['en']
+
+    def test_default_is_zh(self):
+        assert DEFAULT_LANGUAGE == 'zh'
+        assert LanguageManager().current() == 'zh'
+
+
+class TestLocaleIntegrity:
+    def test_zh_table_always_empty(self):
+        """zh = 源语言恒空表（t() 回退 key）——被误填条目即破坏设计"""
+        assert LOCALES['zh'] == {}
+
+    def test_en_entries_values_are_ascii_or_symbol_free_of_zh(self):
+        """en 表的值不得含中文（防把中文条目错填进 en 表）"""
+        import re
+        zh_chars = re.compile(r'[\u4e00-\u9fff]')
+        bad = [k for k, v in LOCALES['en'].items() if zh_chars.search(v)]
+        assert not bad, f'en 表混入中文值: {bad}'
