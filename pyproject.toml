@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "secretbook"
-version = "1.8.0"
+version = "1.9.0"
 description = "一个简单、安全、易用的本地密码管理工具（Python + PySide6）/ A simple, secure local password manager"
 readme = "README.md"
 requires-python = ">=3.9"
