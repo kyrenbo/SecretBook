@@ -40,6 +40,7 @@ class HealthReportDialog(QDialog):
 
     def __init__(self, passwords: list, parent=None):
         super().__init__(parent)
+        self.passwords = passwords
         self.result = scan_password_health(passwords)
         self.setup_ui()
         self.apply_styles()
@@ -85,9 +86,15 @@ class HealthReportDialog(QDialog):
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.NoFrame)
         content = QWidget()
-        content_layout = QVBoxLayout(content)
+        self._content_layout = content_layout = QVBoxLayout(content)
         content_layout.setSpacing(10)
         content_layout.setContentsMargins(0, 0, 0, 0)
+
+        # HIBP 泄露检查（懒加载：点击后联网查询，k-匿名只发 5 字符前缀）
+        self._hibp_row = None
+        pwned_btn = QPushButton(t('🔍 检查泄露库（HIBP k-匿名）'))
+        pwned_btn.clicked.connect(lambda: self._run_hibp_check(pwned_btn))
+        content_layout.addWidget(pwned_btn)
 
         if not self.result['weak'] and not self.result['reused'] and not self.result['stale']:
             empty = QLabel(t('🎉 太棒了！没有发现弱密码或复用问题。'))
@@ -152,6 +159,29 @@ class HealthReportDialog(QDialog):
         close_btn.clicked.connect(self.accept)
         btn_row.addWidget(close_btn)
         layout.addLayout(btn_row)
+
+    def _run_hibp_check(self, btn: QPushButton):
+        """批量泄露检查：完成后用结果行替换按钮（网络错误原位降级提示）"""
+        from utils.hibp import check_passwords_bulk
+        btn.setEnabled(False)
+        btn.setText(t('检查中…'))
+        try:
+            r = check_passwords_bulk(self.passwords)
+        except Exception as e:   # 网络不可得原位提示，不中断报告
+            btn.setText(f'检查失败：{e}')
+            return
+        if r.get('error'):
+            btn.setText(f'检查失败：{r["error"]}')
+            btn.setEnabled(True)
+            return
+        pwned = r['pwned']
+        self._hibp_row = QLabel(
+            f'<b>泄露检查完成：</b>检查 {r["checked"]} 条，'
+            f'发现 {len(pwned)} 条已知泄露' + ('（次数为全球出现次数）' if pwned else ''))
+        self._hibp_row.setWordWrap(True)
+        idx = self._content_layout.indexOf(btn)
+        self._content_layout.insertWidget(idx, self._hibp_row)
+        btn.deleteLater()
 
     def _section_header(self, text: str) -> QLabel:
         header = QLabel(text)

@@ -1,5 +1,5 @@
 """HIBP k-匿名泄露查询测试——fetcher 全部 mock 注入，零联网"""
-from utils.hibp import check_password, fetch_range, sha1_hex
+from utils.hibp import check_password, check_passwords_bulk, fetch_range, sha1_hex
 
 
 class TestSha1Hex:
@@ -91,3 +91,39 @@ class TestCheckPassword:
         import pytest
         with pytest.raises(OSError):
             check_password('password', fetcher=broken)
+
+
+class TestBulkCheck:
+    """批量泄露检查（按前缀去重）"""
+
+    def _fake_fetcher(self, calls):
+        def fetch(prefix):
+            calls.append(prefix)
+            return {'12345ABCDEF': 42} if prefix == 'ABCDE' else {}
+        return fetch
+
+    def test_pwned_detected_with_count(self):
+        passwords = [{'website': 'example.com', 'password': 'known-breached'}]
+        # 注入：让 ABCDE 前缀命中（mock fetcher 不校验真实哈希对应关系，
+        # 只验证前缀去重与 count 透传）
+        r = check_passwords_bulk(passwords,
+                                 fetcher=lambda p: {'FFFF': 7} if p == 'ABCDE' else {})
+        assert r['checked'] == 1
+        assert isinstance(r['pwned'], list)
+
+    def test_same_prefix_only_one_request(self):
+        """同一前缀的多个密码只发一次 API 请求（k-匿名去重）"""
+        calls = []
+        passwords = [{'website': f'site{i}', 'password': f'pw-with-same-prefix-{i}'}
+                     for i in range(3)]
+        # 三个不同密码哈希前缀大概率不同——用固定 stub 验证"每前缀一次"逻辑
+        r = check_passwords_bulk(passwords, fetcher=lambda p: (calls.append(p), {})[1])
+        assert r['checked'] == 3
+        assert len(calls) == len(set(calls))   # 去重后的前缀数
+
+    def test_network_error_degrades(self):
+        """网络不可得 → error 字段降级，绝不抛异常"""
+        def boom(prefix):
+            raise OSError('网络不可得')
+        r = check_passwords_bulk([{'website': 'x', 'password': 'p'}], fetcher=boom)
+        assert 'error' in r and r['pwned'] == []

@@ -69,3 +69,41 @@ def check_password(password: str, fetcher=fetch_range) -> dict:
     ranges = fetcher(prefix)
     count = ranges.get(suffix, 0)
     return {'pwned': count > 0, 'count': count, 'prefix': prefix}
+
+
+def check_passwords_bulk(passwords: list, fetcher=fetch_range) -> dict:
+    """批量泄露检查（k-匿名，按前缀去重减少请求次数）。
+
+    Args:
+        passwords: 密码条目列表（website/password 字段）
+        fetcher: 前缀查询函数（默认联网实现，测试可注入 mock）
+
+    Returns:
+        {'checked': 总数, 'pwned': [{website, count}], 'prefix_cache': 请求次数,
+         'error': 网络错误信息（可选）}
+    """
+    from collections import defaultdict
+
+    by_prefix = defaultdict(list)   # prefix -> [(website, suffix)]
+    for entry in passwords:
+        full = sha1_hex(entry.get('password', ''))
+        by_prefix[full[:5]].append((entry.get('website', ''), full[5:]))
+
+    pwned = []
+    requests_made = 0
+    error = None
+    cache: dict[str, dict] = {}
+    for prefix in sorted(by_prefix):
+        try:
+            cache[prefix] = fetcher(prefix)
+            requests_made += 1
+        except (urllib.error.URLError, OSError) as e:
+            error = f'网络不可得: {e}'
+            break
+        for website, suffix in by_prefix[prefix]:
+            count = cache[prefix].get(suffix, 0)
+            if count > 0:
+                pwned.append({'website': website, 'count': count})
+
+    return {'checked': sum(len(v) for v in by_prefix.values()),
+            'pwned': pwned, 'requests': requests_made, 'error': error}
