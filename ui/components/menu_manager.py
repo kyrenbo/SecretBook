@@ -198,6 +198,11 @@ class MenuManager(QObject):
         QSettings('SecretBook', 'AppSettings').setValue('auto_lock_minutes', minutes)
         self.auto_lock_changed.emit(minutes)
 
+    def retranslate_menus(self, menubar):
+        """语言切换后重建菜单栏（菜单项文案全走 t()，重建即重刷）"""
+        menubar.clear()
+        self.setup_menu()
+
     def apply_menu_styles(self, menubar):
         """应用菜单样式"""
         t = design_tokens.tokens(ThemeManager.current())
