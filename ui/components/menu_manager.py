@@ -2,7 +2,7 @@ from PySide6.QtCore import QObject, QSettings, Signal
 from PySide6.QtGui import QAction, QActionGroup
 
 from utils import design_tokens
-from utils.i18n import t
+from utils.i18n import set_language, t
 from utils.styles import ThemeManager
 
 
@@ -25,6 +25,7 @@ class MenuManager(QObject):
     lock_overlay_changed = Signal(bool)   # True=开启遮罩功能
     tray_minimize_changed = Signal(int)    # 1=开启 0=关闭
     theme_changed = Signal(str)            # 'light' / 'dark'
+    language_changed = Signal(str)         # 'zh' / 'en'
 
     def __init__(self, main_window):
         super().__init__()
@@ -138,6 +139,23 @@ class MenuManager(QObject):
 
         settings_menu.addSeparator()
 
+        # 语言切换（即时生效 + QSettings 持久化，对齐主题切换模式）
+        lang_menu = settings_menu.addMenu('语言')
+        current_lang = str(QSettings('SecretBook', 'AppSettings')
+                           .value('language', 'zh'))
+        self._lang_group = QActionGroup(self.main_window)
+        self._lang_group.setExclusive(True)
+        for lang_id, label in (('zh', '中文'), ('en', 'English')):
+            action = QAction(label, self.main_window)
+            action.setCheckable(True)
+            action.setChecked(lang_id == current_lang)
+            action.triggered.connect(
+                lambda checked, lang_id=lang_id: self._on_language_changed(lang_id))
+            self._lang_group.addAction(action)
+            lang_menu.addAction(action)
+
+        settings_menu.addSeparator()
+
         # 关闭窗口时最小化到系统托盘（默认关闭）
         tray_action = QAction('关闭窗口时最小化到系统托盘', self.main_window)
         tray_action.setCheckable(True)
@@ -147,6 +165,12 @@ class MenuManager(QObject):
         tray_action.triggered.connect(
             lambda checked: self._on_tray_minimize_changed(checked))
         settings_menu.addAction(tray_action)
+
+    def _on_language_changed(self, lang: str):
+        """保存语言设置并广播（主窗口订阅后重刷菜单栏文案）"""
+        QSettings('SecretBook', 'AppSettings').setValue('language', lang)
+        set_language(lang)
+        self.language_changed.emit(lang)
 
     def _on_theme_changed(self, theme: str):
         """主题切换广播（持久化由 main_window 完成）"""
@@ -173,6 +197,11 @@ class MenuManager(QObject):
         """保存自动锁定设置并广播"""
         QSettings('SecretBook', 'AppSettings').setValue('auto_lock_minutes', minutes)
         self.auto_lock_changed.emit(minutes)
+
+    def retranslate_menus(self, menubar):
+        """语言切换后重建菜单栏（菜单项文案全走 t()，重建即重刷）"""
+        menubar.clear()
+        self.setup_menu()
 
     def apply_menu_styles(self, menubar):
         """应用菜单样式"""

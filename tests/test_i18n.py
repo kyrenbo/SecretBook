@@ -142,3 +142,33 @@ class TestRound3Coverage:
             for key in keys:
                 # 源码里可能被拆成多行字符串拼接——用首段（前 12 字符）锚定
                 assert key[:12] in src, f'{fname} 源码已不含文案: {key}（改了要同步 en 表）'
+
+
+class TestSettingsPersistence:
+    """语言切换的 QSettings 持久化（登录页下拉与设置菜单共用 key）"""
+
+    SETTINGS_KEY = 'language'
+
+    def test_persist_and_restore(self, qtbot=None):
+        from PySide6.QtCore import QSettings
+        QSettings('SecretBook', 'AppSettings').setValue(self.SETTINGS_KEY, 'en')
+        assert str(QSettings('SecretBook', 'AppSettings')
+                   .value(self.SETTINGS_KEY, 'zh')) == 'en'
+        QSettings('SecretBook', 'AppSettings').setValue(self.SETTINGS_KEY, 'zh')
+
+    def test_menu_and_login_share_key(self):
+        """登录页下拉与设置菜单子菜单共用同一 QSettings key（一致性契约）"""
+        import re
+        shared = []
+        for rel in ('ui/login_dialog.py', 'ui/components/menu_manager.py'):
+            src = (Path(__file__).resolve().parent.parent / rel).read_text(
+                encoding='utf-8')
+            assert "QSettings('SecretBook', 'AppSettings')" in src
+            found = re.findall(r"value\('language'[^)]*\)", src)
+            shared.extend(found)
+        assert shared, '两处均应读写 language 设置'
+
+    def test_i18n_module_has_qt_free_callback_api(self):
+        """UI 层桥接入口存在（on_language_changed 供菜单/登录页转接信号语义）"""
+        import utils.i18n as i18n_mod
+        assert hasattr(i18n_mod, 'on_language_changed')

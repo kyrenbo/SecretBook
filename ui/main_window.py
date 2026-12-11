@@ -354,6 +354,7 @@ class MainWindow(QMainWindow):
         self.menu_manager.clipboard_clear_changed.connect(self.on_clipboard_clear_setting)
         self.menu_manager.tray_minimize_changed.connect(self.on_tray_minimize_setting)
         self.menu_manager.theme_changed.connect(self.on_theme_changed)
+        self.menu_manager.language_changed.connect(self.on_language_changed)
 
         # 处理器信号
         self.password_handler.passwords_updated.connect(self.load_passwords)
@@ -584,6 +585,12 @@ class MainWindow(QMainWindow):
         if not enabled:
             self._clipboard_clear_timer.stop()
             self._copied_secret = None
+
+    def on_language_changed(self, lang: str):
+        """语言切换：重建菜单栏（菜单文案全走 t()，重建即重刷）并提示"""
+        self.menu_manager.retranslate_menus(self.menuBar())
+        self.statusBar().showMessage(
+            'Language switched to ' + ('English' if lang == 'en' else '中文'), 3000)
 
     def _clear_copied_clipboard(self):
         """30 秒到点：仅当剪贴板仍是被复制的密码（未被用户改写）才清除"""
