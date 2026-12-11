@@ -149,8 +149,10 @@ class TestSettingsPersistence:
 
     SETTINGS_KEY = 'language'
 
-    def test_persist_and_restore(self, qtbot=None):
-        from PySide6.QtCore import QSettings
+    def test_persist_and_restore(self):
+        # QSettings 属 PySide6——CI 只装 4 包，无则跳过（本地真验证）
+        QSettings = pytest.importorskip('PySide6.QtCore',
+                                        reason='QSettings 需要 PySide6').QSettings
         QSettings('SecretBook', 'AppSettings').setValue(self.SETTINGS_KEY, 'en')
         assert str(QSettings('SecretBook', 'AppSettings')
                    .value(self.SETTINGS_KEY, 'zh')) == 'en'
