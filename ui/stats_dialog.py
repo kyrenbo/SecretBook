@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from utils import design_tokens
+from utils.i18n import t
 from utils.icon_manager import IconManager
 from utils.styles import StyleManager, ThemeManager
 from utils.vault_stats import get_vault_stats
@@ -57,7 +58,7 @@ class StatsDialog(QDialog):
         theme = ThemeManager.current()
         c = design_tokens.color
         IconManager.set_window_icon(self)
-        self.setWindowTitle('密码库统计')
+        self.setWindowTitle(t('密码库统计'))
         self.setFixedSize(560, 380)
         self.setModal(True)
 
@@ -65,7 +66,7 @@ class StatsDialog(QDialog):
         layout.setSpacing(14)
         layout.setContentsMargins(28, 28, 28, 28)
 
-        title = QLabel('📊 密码库统计')
+        title = QLabel(t('📊 密码库统计'))
         title.setAlignment(Qt.AlignCenter)
         title.setFont(QFont('Microsoft YaHei', 14, QFont.Bold))
         title.setStyleSheet(f"color: {c(theme, 'text.secondary')};")

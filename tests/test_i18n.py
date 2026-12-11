@@ -174,3 +174,20 @@ class TestSettingsPersistence:
         """UI 层桥接入口存在（on_language_changed 供菜单/登录页转接信号语义）"""
         import utils.i18n as i18n_mod
         assert hasattr(i18n_mod, 'on_language_changed')
+
+
+class TestTitleCoverage:
+    """标题埋点守口：主窗口/登录窗口标题 key 登记与源码一致"""
+
+    TITLE_KEYS: ClassVar[list[str]] = ['密码本']
+
+    def test_title_keys_registered(self):
+        missing = [k for k in self.TITLE_KEYS if k not in LOCALES['en']]
+        assert not missing, f'en 表缺标题 key: {missing}'
+
+    def test_title_sources_match(self):
+        for rel in ('ui/main_window.py', 'ui/login_dialog.py'):
+            src = (Path(__file__).resolve().parent.parent / rel).read_text(
+                encoding='utf-8')
+            for key in self.TITLE_KEYS:
+                assert key in src, f'{rel} 源码已不含标题文案: {key}'

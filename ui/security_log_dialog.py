@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from utils import design_tokens
+from utils.i18n import t
 from utils.icon_manager import IconManager
 from utils.security_log import SecurityLog
 from utils.styles import StyleManager, ThemeManager
@@ -43,7 +44,7 @@ class SecurityLogDialog(QDialog):
         theme = ThemeManager.current()
         c = design_tokens.color
         IconManager.set_window_icon(self)
-        self.setWindowTitle('安全日志')
+        self.setWindowTitle(t('安全日志'))
         self.setFixedSize(520, 520)
         self.setModal(True)
 
@@ -51,7 +52,7 @@ class SecurityLogDialog(QDialog):
         layout.setSpacing(12)
         layout.setContentsMargins(28, 28, 28, 28)
 
-        title = QLabel('🛡️ 安全日志')
+        title = QLabel(t('🛡️ 安全日志'))
         title.setAlignment(Qt.AlignCenter)
         title.setFont(QFont('Microsoft YaHei', 14, QFont.Bold))
         title.setStyleSheet(f"color: {c(theme, 'text.secondary')};")
@@ -59,6 +60,7 @@ class SecurityLogDialog(QDialog):
 
         note = QLabel('仅记录本次运行内的敏感操作时间线（不落盘，重启清零）。')
         note.setWordWrap(True)
+        note.setText(t('仅记录本次运行内的敏感操作时间线（不落盘，重启清零）。'))
         note.setStyleSheet(f"color: {c(theme, 'text.muted')}; font-size: 11px;")
         layout.addWidget(note)
 
@@ -72,7 +74,7 @@ class SecurityLogDialog(QDialog):
 
         entries = self.seclog.entries()
         if not entries:
-            empty = QLabel('本次运行暂无安全事件记录。')
+            empty = QLabel(t('本次运行暂无安全事件记录。'))
             empty.setAlignment(Qt.AlignCenter)
             empty.setStyleSheet(
                 f"color: {c(theme, 'text.muted')}; font-size: 13px; padding: 30px;")
