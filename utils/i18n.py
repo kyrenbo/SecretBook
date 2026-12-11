@@ -65,6 +65,8 @@ LOCALES: dict[str, dict[str, str]] = {
             'I understand the exported CSV contains all passwords in plaintext '
             'and I am responsible for its safekeeping',
         '继续': 'Continue',
+        # 主窗口标题
+        '密码本': 'PasswordBook',
     },
 }
 

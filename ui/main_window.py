@@ -20,6 +20,7 @@ from utils import design_tokens
 from utils.clipboard_guard import ClipboardGuard
 from utils.csv_export import export_to_csv_file
 from utils.data_manager import DataManager
+from utils.i18n import t as _t
 from utils.icon_manager import IconManager
 from utils.lock_overlay import LockOverlayState, read_enabled_setting
 from utils.privacy_mode import PrivacyModeState
@@ -291,11 +292,11 @@ class MainWindow(QMainWindow):
                 self.setWindowIcon(icon)
             else:
                 # 如果logo文件不存在，使用emoji作为标题
-                self.setWindowTitle(f'🔐 密码本 - {self.data_manager.current_user}')
+                self.setWindowTitle(f"🔐 {_t('密码本')} - {self.data_manager.current_user}")
         except Exception as e:
             print(f"设置图标失败: {e}")
             # 使用emoji作为备选方案
-            self.setWindowTitle(f'🔐 密码本 - {self.data_manager.current_user}')
+            self.setWindowTitle(f"🔐 {_t('密码本')} - {self.data_manager.current_user}")
 
     def setup_status_bar(self):
         """设置状态栏（SDS 令牌驱动）"""

@@ -51,7 +51,7 @@ class LoginDialog(QDialog):
 
     def setup_ui(self):
         IconManager.set_window_icon(self)
-        self.setWindowTitle('密码本 - 登录')
+        self.setWindowTitle(_t('密码本') + ' - 登录')
         self.setFixedSize(400, 350)  # 减少高度，因为移除了一个复选框
         self.setModal(True)
 
