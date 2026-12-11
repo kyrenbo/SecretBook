@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
@@ -14,6 +16,7 @@ from PySide6.QtWidgets import (
 
 from utils import design_tokens
 from utils.data_manager import DataManager
+from utils.i18n import set_language
 from utils.i18n import t as _t
 from utils.icon_manager import IconManager
 from utils.security_log import SecurityLog
@@ -187,6 +190,26 @@ class LoginDialog(QDialog):
         qmb.setWindowTitle(title)
         qmb.setText(message)
         qmb.exec()
+
+    LANG_KEYS: ClassVar[list[str]] = ['zh', 'en']
+
+    def _on_language_changed(self, index: int):
+        lang = self.LANG_KEYS[index]
+        QSettings('SecretBook', 'AppSettings').setValue('language', lang)
+        set_language(lang)
+        self._retranslate()
+
+    def _retranslate(self):
+        """语言切换后重设登录页已渲染文案（轻量 retranslate，不重建对话框）"""
+        self.remember_password_cb.setText(_t('记住密码'))
+        for lbl in self.findChildren(QLabel):
+            cur = lbl.text()
+            if cur in ('用户名:', 'Username:'):
+                lbl.setText(_t('用户名:'))
+            elif cur in ('密码:', 'Password:'):
+                lbl.setText(_t('密码:'))
+            elif '密码管理' in cur or 'Password Manager' in cur:
+                lbl.setText(_t('🔐 密码管理'))
 
     def login(self):
         username = self.username_edit.text().strip()
