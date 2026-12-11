@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 
 from utils import design_tokens
 from utils.health_report import scan_password_health
+from utils.i18n import t
 from utils.icon_manager import IconManager
 from utils.styles import StyleManager, ThemeManager
 
@@ -50,7 +51,7 @@ class HealthReportDialog(QDialog):
         surface = c(theme, 'bg.canvas')
         border = c(theme, 'border.strong')
         IconManager.set_window_icon(self)
-        self.setWindowTitle('密码健康报告')
+        self.setWindowTitle(t('密码健康报告'))
         self.setFixedSize(560, 640)
         self.setModal(True)
 
@@ -58,7 +59,7 @@ class HealthReportDialog(QDialog):
         layout.setSpacing(14)
         layout.setContentsMargins(26, 26, 26, 26)
 
-        title = QLabel('🏥 密码健康报告')
+        title = QLabel(t('🏥 密码健康报告'))
         title.setAlignment(Qt.AlignCenter)
         title.setFont(QFont('Microsoft YaHei', 15, QFont.Bold))
         title.setStyleSheet(f"color: {c(theme, 'text.secondary')};")
@@ -89,7 +90,7 @@ class HealthReportDialog(QDialog):
         content_layout.setContentsMargins(0, 0, 0, 0)
 
         if not self.result['weak'] and not self.result['reused'] and not self.result['stale']:
-            empty = QLabel('🎉 太棒了！没有发现弱密码或复用问题。')
+            empty = QLabel(t('🎉 太棒了！没有发现弱密码或复用问题。'))
             empty.setAlignment(Qt.AlignCenter)
             empty.setStyleSheet(
                 f"color: {c(theme, 'status.success')}; font-size: 14px; padding: 30px;")

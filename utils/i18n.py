@@ -49,6 +49,14 @@ LOCALES: dict[str, dict[str, str]] = {
         '备注': 'Notes',
         '验证码': 'TOTP Code',
         '（空）': '(empty)',
+        # 健康报告对话框
+        '密码健康报告': 'Password Health Report',
+        '🎉 太棒了！没有发现弱密码或复用问题。':
+            '🎉 Awesome! No weak or reused passwords found.',
+        '仅记录本次运行内的敏感操作时间线（不落盘，重启清零）。':
+            'Timeline of sensitive operations in this session only '
+            '(in memory, cleared on restart).',
+        '本次运行暂无安全事件记录。': 'No security events recorded this session.',
         # CSV 导出三段式
         '⚠️ 这将导出完全明文的密码': '⚠️ This will export all passwords in plaintext',
         '请确认你了解以下风险': 'Please confirm you understand the risks',
