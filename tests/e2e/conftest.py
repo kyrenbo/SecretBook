@@ -49,6 +49,8 @@ BOB_ENTRIES = [
     {'website': 'Bob-Private-Bank', 'username': 'bob', 'password': 'Bob-Secret-Pw-99',
      'url': '', 'category': '', 'totp_secret': '', 'notes': 'bob 的私密备注'},
 ]
+# carol：空密码库账户（空库引导 / 空态文案用例）
+CAROL = ('carol', 'Carol-Master-Pw-2026!')
 
 
 class FakeClipboard:
@@ -155,7 +157,7 @@ class _App:
 def _seed(bridge):
     """走真实 DataManager 注册账户并落盘样本数据"""
     dm = bridge.dm
-    for (user, pw), entries in ((ALICE, ALICE_ENTRIES), (BOB, BOB_ENTRIES)):
+    for (user, pw), entries in ((ALICE, ALICE_ENTRIES), (BOB, BOB_ENTRIES), (CAROL, [])):
         dm.register_user(user, pw)
         assert dm.login_user(user, pw)
         for entry in entries:
