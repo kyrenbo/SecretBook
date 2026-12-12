@@ -1,0 +1,31 @@
+name: Web UI E2E
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  e2e:
+    name: Web UI end-to-end (Playwright Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        # Playwright 锁版本：浏览器构建号随版本走，不锁会让 CI 行为随时间漂移
+        run: python -m pip install cryptography pytest "playwright==1.49.1"
+
+      - name: Install browser
+        run: python -m playwright install --with-deps chromium
+
+      # 真实浏览器 + 真实本地服务走完登录/条目/锁屏/导出全流程——
+      # 此前 Web 前端零测试覆盖，布局错位与显示密码失效都因此漏网
+      - name: Run Web UI E2E
+        run: python -m pytest tests/e2e -v

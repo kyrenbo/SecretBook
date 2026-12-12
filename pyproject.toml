@@ -61,9 +61,8 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101", "S105", "S324", "S107"]
-# 冒烟/自测脚本：E402（需先设离屏/sys.path 再导入）、S101（assert 即功能）、S603（受控 Edge 子进程）
+# 桌面离屏冒烟脚本：E402（需先设离屏再导入）、S101（assert 即功能）
 "smoke_ui.py" = ["E402", "S101", "S603"]
-"webui/selftest.py" = ["E402", "S101", "S603"]
 "docs/qml-proto/render.py" = ["E402"]
 "main_web.py" = ["S603"]
 # HIBP k-匿名协议要求 SHA-1（与站点泄露库哈希格式一致，非安全缺陷）；
@@ -72,3 +71,7 @@ ignore = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    # Web UI 端到端用例：真实浏览器 + 真实本地服务；未装 Playwright 时整套 skip
+    "e2e: Web UI end-to-end (real browser; skipped when Playwright is not installed)",
+]
