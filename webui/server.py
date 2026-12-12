@@ -37,6 +37,7 @@ API_WHITELIST = (
     'totp_code', 'health_scan', 'seclog_tail', 'vault_stats',
     'lock', 'lock_status', 'unlock_attempt', 'export_csv', 'export_state',
     'add_entry', 'update_entry', 'delete_entry',
+    'generate_password', 'evaluate_strength',
 )
 
 # 会话令牌请求头（名字不带 token：bandit 规则会把它误判成硬编码密钥）

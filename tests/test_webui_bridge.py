@@ -1,5 +1,7 @@
 """Web UI bridge 层测试（DataManager 打桩，不发真加密不落盘）"""
+import re
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -121,6 +123,16 @@ class TestLockOverlay:
         r = bridge.unlock_attempt('master-pw')
         assert r['ok'] is True and '未处于锁定' in r['message']
 
+    def test_idle_lock_is_logged_as_auto_lock(self, bridge):
+        bridge.lock('idle')
+        entries = [(e.event, e.detail) for e in bridge.seclog.entries_for('tester')]
+        assert entries == [('auto_lock', '空闲超时自动锁定')]
+
+    def test_manual_lock_is_logged_as_manual(self, bridge):
+        bridge.lock()
+        entries = [(e.event, e.detail) for e in bridge.seclog.entries_for('tester')]
+        assert entries == [('lock_overlay', '手动锁屏（遮罩）')]
+
 
 class TestCsvExportApi:
     """CSV 明文导出 API（三段式确认的服务端终态）"""
@@ -188,3 +200,84 @@ class TestExportState:
 
     def test_whitelisted_in_server(self):
         assert 'export_state' in API_WHITELIST
+
+
+class TestPasswordToolsApi:
+    """生成器 / 强度评估走后端：与桌面版、与列表里的强度分数是同一套实现"""
+
+    def test_generated_password_has_requested_length_and_all_classes(self, bridge):
+        r = bridge.generate_password(24)
+        assert r['ok'] is True
+        pw = r['password']
+        assert len(pw) == 24
+        for pattern in (r'[A-Z]', r'[a-z]', r'[0-9]', r'[^A-Za-z0-9]'):
+            assert re.search(pattern, pw), f'缺一类字符: {pattern}'
+
+    def test_two_generations_differ(self, bridge):
+        first = bridge.generate_password()['password']
+        assert first != bridge.generate_password()['password']
+
+    @pytest.mark.parametrize('bad', [3, 200, 'abc', None, [16]])
+    def test_bad_parameters_are_refused_not_raised(self, bridge, bad):
+        r = bridge.generate_password(bad)
+        assert r['ok'] is False and '不合法' in r['message']
+
+    def test_all_charsets_off_is_refused(self, bridge):
+        r = bridge.generate_password(16, use_upper=False, use_lower=False,
+                                     use_digits=False, use_symbols=False)
+        assert r['ok'] is False
+
+    def test_requires_login(self, monkeypatch):
+        monkeypatch.setattr(bridge_mod, 'DataManager', FakeDataManager)
+        b = Bridge()
+        with pytest.raises(PermissionError):
+            b.generate_password()
+        with pytest.raises(PermissionError):
+            b.evaluate_strength('x')
+
+    def test_strength_matches_the_score_shown_in_the_list(self, bridge):
+        """填表时看到的分数与存进去之后列表里的 strength 同源"""
+        listed = {i['id']: i['strength'] for i in bridge.list_passwords()['items']}
+        strong = bridge.evaluate_strength('Str0ng!Passw0rd#2026')
+        assert strong['ok'] is True and strong['score'] == listed[1] == 100
+        assert strong['entropy'] > 0 and strong['suggestions'] == []
+        weak = bridge.evaluate_strength('123')       # 列表里 id=2 的那条
+        assert weak['score'] == listed[2] == 0
+        assert weak['label'] == '极弱' and weak['suggestions']
+
+    def test_non_string_password_is_refused(self, bridge):
+        assert bridge.evaluate_strength(['not', 'a', 'password'])['ok'] is False
+
+    def test_whitelisted_in_server(self):
+        assert 'generate_password' in API_WHITELIST
+        assert 'evaluate_strength' in API_WHITELIST
+
+
+class TestCopyTotpCode:
+    """验证码一键复制：复制的是现算的 6 位码，不是条目里的种子"""
+
+    @pytest.fixture
+    def recorder(self, monkeypatch):
+        clip = types.SimpleNamespace(copied=[])
+        clip.copy = clip.copied.append
+        monkeypatch.setattr(bridge_mod, 'pyperclip', clip)
+        return clip
+
+    def test_copies_a_six_digit_code(self, bridge, recorder):
+        r = bridge.copy_field(1, 'totp_code')
+        assert r['ok'] is True
+        assert re.fullmatch(r'\d{6}', recorder.copied[0])
+
+    def test_the_seed_itself_is_never_copied(self, bridge, recorder):
+        assert bridge.copy_field(1, 'totp_secret')['ok'] is False
+        assert recorder.copied == []
+
+    def test_entry_without_totp_is_refused(self, bridge, recorder):
+        assert bridge.copy_field(2, 'totp_code')['ok'] is False
+        assert recorder.copied == []
+
+    def test_refused_while_locked(self, bridge, recorder):
+        bridge.lock()
+        with pytest.raises(PermissionError):
+            bridge.copy_field(1, 'totp_code')
+        assert recorder.copied == []
