@@ -76,7 +76,8 @@ class StatsDialog(QDialog):
         grid.setSpacing(12)
 
         score = self.stats['avg_score']
-        score_text = f'{score:.1f}' if score is not None else '—'
+        # 标出量程：旁边的卡片都是条数，一个裸的「2.4」容易被读成百分制
+        score_text = f'{score:.1f} / 4' if score is not None else '—'
         score_token = ('status.success' if (score or 0) >= 3
                        else ('status.warning' if (score or 0) >= 2
                              else 'status.danger'))

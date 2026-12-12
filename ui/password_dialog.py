@@ -1,13 +1,13 @@
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
-    QFormLayout,
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QLineEdit,
     QMessageBox,
     QPushButton,
@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ui.icons import to_icon
 from utils import design_tokens
 from utils.icon_manager import IconManager
 from utils.password_tools import GeneratorHistory, evaluate_strength, generate_password
@@ -103,12 +104,14 @@ class PasswordGeneratorDialog(QDialog):
     def setup_ui(self):
         IconManager.set_window_icon(self)
         self.setWindowTitle('生成密码')
-        self.setFixedSize(360, 330)
         self.setModal(True)
 
         layout = QVBoxLayout(self)
         layout.setSpacing(14)
         layout.setContentsMargins(24, 24, 24, 24)
+        # 尺寸跟随内容：全局样式生效后复选框带 16px 指示器，写死的 360×330 装不下，
+        # 五个字符集选项被整段裁掉
+        layout.setSizeConstraint(QLayout.SetFixedSize)
 
         title = QLabel('🔐 生成强密码')
         title.setAlignment(Qt.AlignCenter)
@@ -124,9 +127,11 @@ class PasswordGeneratorDialog(QDialog):
         self.preview_edit.setReadOnly(True)
         preview_row.addWidget(self.preview_edit, stretch=1)
 
-        self.toggle_btn = QPushButton('👁')
-        self.toggle_btn.setFixedWidth(36)
+        # 图标按钮（emoji 在部分字体下是无字形空方块；项目图标规范也要求用 SDS 单色图标）
+        self.toggle_btn = QPushButton()
+        self.toggle_btn.setIconSize(QSize(18, 18))
         self.toggle_btn.setToolTip('显示/隐藏')
+        self.toggle_btn.setAccessibleName('显示/隐藏')
         self.toggle_btn.clicked.connect(self.toggle_preview)
         preview_row.addWidget(self.toggle_btn)
 
@@ -178,16 +183,17 @@ class PasswordGeneratorDialog(QDialog):
         self.history_combo.addItem('（空）', None)
         self.history_combo.currentIndexChanged.connect(self._restore_from_history)
         history_row.addWidget(self.history_combo, stretch=1)
-        self.history_clear_btn = QPushButton('🗑')
+        self.history_clear_btn = QPushButton()
+        self.history_clear_btn.setIconSize(QSize(18, 18))
         self.history_clear_btn.setToolTip('清空生成历史')
-        self.history_clear_btn.setFixedWidth(32)
+        self.history_clear_btn.setAccessibleName('清空生成历史')
         self.history_clear_btn.clicked.connect(self._clear_history)
         history_row.addWidget(self.history_clear_btn)
         layout.addLayout(history_row)
 
         # 按钮
         btn_row = QHBoxLayout()
-        self.regenerate_btn = QPushButton('🔄 换一个')
+        self.regenerate_btn = QPushButton('换一个')
         self.regenerate_btn.clicked.connect(self.new_candidate)
         self.use_btn = QPushButton('使用此密码')
         self.use_btn.clicked.connect(self.accept_generated)
@@ -250,6 +256,18 @@ class PasswordGeneratorDialog(QDialog):
     def toggle_preview(self):
         hidden = self.preview_edit.echoMode() == QLineEdit.Password
         self.preview_edit.setEchoMode(QLineEdit.Normal if hidden else QLineEdit.Password)
+        self._sync_eye_icon()
+
+    def _sync_eye_icon(self):
+        """遮罩态显示「眼睛」，明文态显示「划掉的眼睛」"""
+        hidden = self.preview_edit.echoMode() == QLineEdit.Password
+        self.toggle_btn.setIcon(to_icon('eye' if hidden else 'eye-off', _c('text.secondary')))
+
+    def _fit_preview_row(self):
+        """预览框右侧的方按钮与输入框等高——输入框高度由样式决定，样式应用后才取得到"""
+        side = self.preview_edit.sizeHint().height()
+        self.toggle_btn.setFixedSize(side, side)
+        self.copy_btn.setFixedHeight(side)
 
     def copy_preview(self):
         from PySide6.QtWidgets import QApplication
@@ -266,12 +284,17 @@ class PasswordGeneratorDialog(QDialog):
 
     def apply_styles(self):
         self.setStyleSheet(StyleManager.get_dialog_style())
-        self.preview_edit.setStyleSheet(StyleManager.get_input_style())
+        # 行距由布局控制：去掉通用输入框样式的上下外边距
+        self.preview_edit.setStyleSheet(
+            StyleManager.get_input_style() + '\nQLineEdit { margin: 0px; }')
         for b in (self.regenerate_btn, self.use_btn):
             b.setStyleSheet(StyleManager.get_button_style())
-        self.copy_btn.setStyleSheet(StyleManager.get_secondary_button_style())
-        self.toggle_btn.setStyleSheet(StyleManager.get_secondary_button_style())
-        self.cancel_btn.setStyleSheet(StyleManager.get_secondary_button_style())
+        for b in (self.copy_btn, self.toggle_btn, self.cancel_btn):
+            b.setStyleSheet(StyleManager.get_secondary_button_style())
+        self.history_clear_btn.setStyleSheet(StyleManager.get_secondary_button_style())
+        self.history_clear_btn.setIcon(to_icon('trash', _c('text.secondary')))
+        self._fit_preview_row()
+        self._sync_eye_icon()
 
 
 class PasswordDialog(QDialog):
@@ -292,119 +315,100 @@ class PasswordDialog(QDialog):
         # 设置窗口图标
         IconManager.set_window_icon(self)
         self.setWindowTitle('添加密码' if not self.password_data else '编辑密码')
-        self.setFixedSize(460, 640)  # 增加高度以容纳强度条与生成器按钮
         self.setModal(True)
 
-        layout = QVBoxLayout()
+        layout = QVBoxLayout(self)
         layout.setSpacing(14)
-        layout.setContentsMargins(30, 30, 30, 30)
+        layout.setContentsMargins(30, 26, 30, 26)
+        # 尺寸跟随内容，不写死像素。全局样式生效后输入框带最小高度和内边距，
+        # 固定的 460×640 装不下表单——底部按钮压住备注框；高 DPI 缩放下偏差更大
+        layout.setSizeConstraint(QLayout.SetFixedSize)
 
         # 标题
         title = QLabel('添加新密码' if not self.password_data else '编辑密码')
         title.setAlignment(Qt.AlignCenter)
-        title.setFont(QFont('Microsoft YaHei', 16, QFont.Bold))
-        title.setStyleSheet(f"color: {_c('text.secondary')}; margin-bottom: 10px;")
+        title.setFont(QFont('Microsoft YaHei', 15, QFont.Bold))
+        title.setStyleSheet(f"color: {_c('text.secondary')}; margin-bottom: 6px;")
         layout.addWidget(title)
 
-        # 表单
-        form_layout = QFormLayout()
-        form_layout.setSpacing(5)
+        form = QGridLayout()
+        self._form = form
+        form.setHorizontalSpacing(16)
+        form.setVerticalSpacing(12)
+        # 字段列的宽度决定对话框宽：要并排放下密码行的 输入框 + 显示/隐藏 + 生成
+        form.setColumnMinimumWidth(1, 320)
+        form.setColumnStretch(1, 1)
 
         # 网站/应用 (必填)
-        website_label = QLabel(f'<span style="color: {_c("status.danger")};">*</span>网站/应用: ')
-        website_label.setFont(QFont('Microsoft YaHei', 12))
-        website_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
-
         self.website_edit = QLineEdit()
         self.website_edit.setPlaceholderText('如：百度、QQ、微信等（必填）')
-        form_layout.addRow(website_label, self.website_edit)
+        self._form_row(form, 0, '网站/应用', self.website_edit, required=True)
 
         # 分类
-        category_label = QLabel('分类:')
-        category_label.setFont(QFont('Microsoft YaHei', 12))
-        category_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
-
         self.category_combo = QComboBox()
         self.category_combo.setEditable(True)  # 允许用户输入自定义分类
         self.category_combo.addItems([
             '未分类', '工作', '本地', '个人', '全链路'
         ])
         self.category_combo.setCurrentText('未分类')  # 默认为空
-        form_layout.addRow(category_label, self.category_combo)
+        self._form_row(form, 1, '分类', self.category_combo)
 
         # 用户名 (必填)
-        username_label = QLabel(f'<span style="color: {_c("status.danger")};">*</span>账号: ')
-        username_label.setFont(QFont('Microsoft YaHei', 12))
-        username_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
-
         self.username_edit = QLineEdit()
         self.username_edit.setPlaceholderText('用户名、电话或邮箱（必填）')
-        form_layout.addRow(username_label, self.username_edit)
+        self._form_row(form, 2, '账号', self.username_edit, required=True)
 
         # 密码 (必填)：输入框 + 显示/隐藏 + 生成
-        password_label = QLabel(f'<span style="color: {_c("status.danger")};">*</span>密码: ')
-        password_label.setFont(QFont('Microsoft YaHei', 12))
-        password_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
-
         self.password_edit = QLineEdit()
         self.password_edit.setEchoMode(QLineEdit.Password)
         self.password_edit.setPlaceholderText('密码（必填）')
         self.password_edit.textChanged.connect(self._on_password_changed)
 
-        self.show_pwd_btn = QPushButton('👁')
-        self.show_pwd_btn.setFixedWidth(36)
+        self.show_pwd_btn = QPushButton()
+        self.show_pwd_btn.setIconSize(QSize(18, 18))
+        self.show_pwd_btn.setCursor(Qt.PointingHandCursor)
         self.show_pwd_btn.setToolTip('显示/隐藏密码')
+        self.show_pwd_btn.setAccessibleName('显示/隐藏密码')
         self.show_pwd_btn.clicked.connect(self.toggle_password_visibility)
 
-        self.gen_pwd_btn = QPushButton('🎲 生成')
+        self.gen_pwd_btn = QPushButton('生成')
         self.gen_pwd_btn.setToolTip('打开密码生成器')
         self.gen_pwd_btn.clicked.connect(self.open_generator)
 
-        pwd_row = QHBoxLayout()
-        pwd_row.addWidget(self.password_edit, stretch=1)
-        pwd_row.addWidget(self.show_pwd_btn)
-        pwd_row.addWidget(self.gen_pwd_btn)
-        form_layout.addRow(password_label, pwd_row)
+        pwd_row = QWidget()
+        pwd_buttons = QHBoxLayout(pwd_row)
+        pwd_buttons.setContentsMargins(0, 0, 0, 0)
+        pwd_buttons.setSpacing(8)
+        pwd_buttons.addWidget(self.password_edit, stretch=1)
+        pwd_buttons.addWidget(self.show_pwd_btn)
+        pwd_buttons.addWidget(self.gen_pwd_btn)
+        self._form_row(form, 3, '密码', pwd_row, required=True)
 
-        # 强度条（跨两列）
+        # 强度条（仅占字段列，紧跟密码行）
         self.strength_meter = StrengthMeter()
-        form_layout.addRow('', self.strength_meter)
+        self.strength_meter.setFixedHeight(16)
+        form.addWidget(self.strength_meter, 4, 1)
+        form.setRowMinimumHeight(4, 16)
 
         # TOTP 密钥（可选）
-        totp_label = QLabel('两步验证密钥:')
-        totp_label.setFont(QFont('Microsoft YaHei', 12))
-        totp_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
-
         self.totp_edit = QLineEdit()
         self.totp_edit.setPlaceholderText('Base32 密钥（可选，如 JBSWY3DPEHPK3PXP）')
-        form_layout.addRow(totp_label, self.totp_edit)
+        self._form_row(form, 5, '两步验证密钥', self.totp_edit)
 
         # 网址
-        url_label = QLabel('网址:')
-        url_label.setFont(QFont('Microsoft YaHei', 12))
-        url_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
-
         self.url_edit = QLineEdit()
         self.url_edit.setPlaceholderText('网站地址（可选）')
-        form_layout.addRow(url_label, self.url_edit)
-
-        form_layout.addRow(self.totp_edit)
+        self._form_row(form, 6, '网址', self.url_edit)
 
         # 备注
-        notes_label = QLabel('备注:')
-        notes_label.setFont(QFont('Microsoft YaHei', 12))
-        notes_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
-
         self.notes_edit = QTextEdit()
-        self.notes_edit.setPlaceholderText('备注信息（可选）')
-        self.notes_edit.setMaximumHeight(110)
-        self.notes_edit.setMinimumHeight(70)
-        form_layout.addRow(notes_label, self.notes_edit)
+        self.notes_edit.setPlaceholderText('备注信息（可选）')   # 高度见 _fit_fields
+        self._form_row(form, 7, '备注', self.notes_edit)
 
-        layout.addLayout(form_layout)
+        layout.addLayout(form)
 
         # 历史版本回滚按钮（编辑模式且有历史时显示，_setup_history_button 挂载）
-        self.revert_btn = QPushButton('⏪ 还原上一版本')
+        self.revert_btn = QPushButton('还原上一版本')
         self.revert_btn.setToolTip('恢复本次编辑之前的密码内容')
         self.revert_btn.clicked.connect(self.revert_previous)
         self.revert_btn.setVisible(False)
@@ -412,7 +416,7 @@ class PasswordDialog(QDialog):
 
         # 按钮
         button_layout = QHBoxLayout()
-        button_layout.setSpacing(15)
+        button_layout.setSpacing(12)
 
         self.save_btn = QPushButton('保存')
         self.save_btn.clicked.connect(self.validate_and_save)
@@ -425,7 +429,36 @@ class PasswordDialog(QDialog):
 
         layout.addLayout(button_layout)
 
-        self.setLayout(layout)
+    @staticmethod
+    def _form_row(form: QGridLayout, row: int, text: str, field: QWidget,
+                  required: bool = False):
+        """一行表单：标签右对齐并与字段垂直居中；多行字段（备注）的标签对齐首行"""
+        mark = f'<span style="color:{_c("status.danger")}">*</span>' if required else ''
+        label = QLabel(f'{mark}{text}')
+        label.setStyleSheet(f"color:{_c('text.secondary')}; font-size:13px;")
+        tall = isinstance(field, QTextEdit)
+        label.setAlignment((Qt.AlignTop if tall else Qt.AlignVCenter) | Qt.AlignRight)
+        if tall:
+            label.setContentsMargins(0, 7, 0, 0)
+        form.addWidget(label, row, 0)
+        form.addWidget(field, row, 1)
+
+    def _fit_fields(self):
+        """样式应用后才能定下的尺寸。
+
+        密码行的两个按钮与输入框等高；备注框约四行高——按字体行高算，且不低于控件
+        自己的最小高度。写死像素在大字体 / 高 DPI 下会偏小。
+        """
+        height = self.password_edit.sizeHint().height()
+        self.show_pwd_btn.setFixedSize(height, height)
+        self.gen_pwd_btn.setFixedHeight(height)
+        lines = self.notes_edit.fontMetrics().height() * 4 + 20
+        self.notes_edit.setFixedHeight(max(lines, self.notes_edit.minimumSizeHint().height()))
+
+    def _sync_eye_icon(self):
+        """遮罩态显示「眼睛」，明文态显示「划掉的眼睛」（emoji 在部分字体下是无字形空方块）"""
+        hidden = self.password_edit.echoMode() == QLineEdit.Password
+        self.show_pwd_btn.setIcon(to_icon('eye' if hidden else 'eye-off', _c('text.secondary')))
 
     def _setup_history_button(self):
         """编辑模式且有历史版本时显示回滚按钮"""
@@ -459,6 +492,7 @@ class PasswordDialog(QDialog):
     def toggle_password_visibility(self):
         hidden = self.password_edit.echoMode() == QLineEdit.Password
         self.password_edit.setEchoMode(QLineEdit.Normal if hidden else QLineEdit.Password)
+        self._sync_eye_icon()
 
     def open_generator(self):
         """打开生成器对话框，选中的密码回填输入框"""
@@ -518,18 +552,20 @@ class PasswordDialog(QDialog):
     def apply_styles(self):
         """应用样式"""
         self.setStyleSheet(StyleManager.get_dialog_style())
-        self.website_edit.setStyleSheet(StyleManager.get_input_style())
-        self.category_combo.setStyleSheet(StyleManager.get_combobox_style())
-        self.username_edit.setStyleSheet(StyleManager.get_input_style())
-        self.password_edit.setStyleSheet(StyleManager.get_input_style())
-        self.show_pwd_btn.setStyleSheet(StyleManager.get_secondary_button_style())
-        self.gen_pwd_btn.setStyleSheet(StyleManager.get_secondary_button_style())
-        self.url_edit.setStyleSheet(StyleManager.get_input_style())
-        self.totp_edit.setStyleSheet(StyleManager.get_input_style())
+        # 通用输入框样式带上下 10px 外边距；本对话框的行距由网格统一控制，
+        # 否则标签与输入框错位约 10px（外边距把字段压低，标签不动）
+        input_style = StyleManager.get_input_style() + '\nQLineEdit { margin: 0px; }'
+        for edit in (self.website_edit, self.username_edit, self.password_edit,
+                     self.url_edit, self.totp_edit):
+            edit.setStyleSheet(input_style)
+        self.category_combo.setStyleSheet(
+            StyleManager.get_combobox_style() + '\nQComboBox { margin: 0px; }')
+        for btn in (self.show_pwd_btn, self.gen_pwd_btn, self.revert_btn, self.cancel_btn):
+            btn.setStyleSheet(StyleManager.get_secondary_button_style())
         self.notes_edit.setStyleSheet(StyleManager.get_textarea_style())
-        self.revert_btn.setStyleSheet(StyleManager.get_secondary_button_style())
         self.save_btn.setStyleSheet(StyleManager.get_button_style())
-        self.cancel_btn.setStyleSheet(StyleManager.get_secondary_button_style())
+        self._fit_fields()
+        self._sync_eye_icon()
 
     def load_data(self):
         """加载密码数据"""

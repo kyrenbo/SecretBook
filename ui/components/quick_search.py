@@ -95,8 +95,11 @@ class QuickSearchDialog(QDialog):
         for e in matches[:8]:
             item = QListWidgetItem()
             item.setData(Qt.UserRole, e)
+            row = self._row(e)
+            # 不设 sizeHint 时列表项按默认高度（约一行字）排：两行的行部件上半截被裁掉
+            item.setSizeHint(row.sizeHint())
             self.results.addItem(item)
-            self.results.setItemWidget(item, self._row(e))
+            self.results.setItemWidget(item, row)
         if self.results.count():
             self.results.setCurrentRow(0)
         self._foot.setText(

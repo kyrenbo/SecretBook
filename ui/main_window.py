@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from utils import design_tokens
+from utils.app_info import app_version
 from utils.clipboard_guard import ClipboardGuard
 from utils.csv_export import export_to_csv_file
 from utils.data_manager import DataManager
@@ -637,7 +638,7 @@ class MainWindow(QMainWindow):
         """显示关于对话框"""
         QMessageBox.about(
             self, '关于密码本',
-            '密码本 v1.0\n\n'
+            f'密码本 v{app_version()}\n\n'
             '一个简单安全的密码管理工具\n\n'
             '功能特点：\n'
             '• 本地加密存储\n'

@@ -41,7 +41,7 @@ class EntryDetailDialog(QDialog):
     def setup_ui(self):
         IconManager.set_window_icon(self)
         self.setWindowTitle(f'详情 - {self.entry.get("website", "")}')
-        self.setFixedSize(480, 560)
+        self.setMinimumSize(440, 320)
         self.setModal(True)
 
         layout = QVBoxLayout(self)
@@ -76,6 +76,9 @@ class EntryDetailDialog(QDialog):
 
         content_layout.addStretch()
         scroll.setWidget(content)
+        self._scroll = scroll
+        self._content = content
+        self._fitted = False
         layout.addWidget(scroll, stretch=1)
 
         # 底部：复制提示 + 关闭
@@ -122,7 +125,6 @@ class EntryDetailDialog(QDialog):
         row.addWidget(self._totp_bar)
 
         copy_btn = QPushButton('复制')
-        copy_btn.setFixedWidth(48)
         copy_btn.clicked.connect(lambda: self._copy('totp_code', self._totp_value.text()))
         row.addWidget(copy_btn)
 
@@ -180,21 +182,36 @@ class EntryDetailDialog(QDialog):
         row.addWidget(value_widget, stretch=1)
 
         if key == 'password' and value:
-            toggle = QPushButton('👁')
-            toggle.setFixedWidth(32)
+            masked = '•' * min(len(value), 12)
+
+            def flip():
+                revealing = value_widget.text() == masked
+                value_widget.setText(value if revealing else masked)
+                toggle.setText('隐藏' if revealing else '显示')
+
+            toggle = QPushButton('显示')
             toggle.setToolTip('显示/隐藏密码')
-            toggle.clicked.connect(
-                lambda: value_widget.setText(
-                    value if value_widget.text().startswith('•') else '•' * min(len(value), 12)))
+            toggle.clicked.connect(flip)
             row.addWidget(toggle)
 
         copy_btn = QPushButton('复制')
-        copy_btn.setFixedWidth(48)
         copy_btn.setToolTip(f'复制{label}')
         copy_btn.clicked.connect(lambda: self._copy(key, value))
         row.addWidget(copy_btn)
 
         return frame
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._fitted:
+            return
+        self._fitted = True
+        # 高度跟随内容：此前写死 480×560，字段多时验证码一行被挤到滚动区外看不见。
+        # 内容再多也只到屏幕可用高度，其余交给滚动区
+        chrome = self.sizeHint().height() - self._scroll.sizeHint().height()
+        content_h = self._content.sizeHint().height() + 4
+        room = max(160, self.screen().availableGeometry().height() - 80 - chrome)
+        self.resize(500, chrome + min(content_h, room))
 
     def _copy(self, key: str, value: str):
         from PySide6.QtWidgets import QApplication
@@ -206,6 +223,7 @@ class EntryDetailDialog(QDialog):
 
     def apply_styles(self):
         self.setStyleSheet(StyleManager.get_dialog_style())
+        # 次级按钮自带左右内边距：宽度交给内容，写死 48px 会把「复制」两个字挤成空白
         for child in self.findChildren(QPushButton):
-            if child.text() == '关闭' or child.text() == '复制':
+            if child.text() in ('关闭', '复制', '显示', '隐藏'):
                 child.setStyleSheet(StyleManager.get_secondary_button_style())
