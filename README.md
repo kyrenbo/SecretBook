@@ -5,7 +5,7 @@
 [![CI](https://github.com/kyrenbo/SecretBook/actions/workflows/ci.yml/badge.svg)](https://github.com/kyrenbo/SecretBook/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.9%2B-blue)
 ![License](https://img.shields.io/badge/License-Apache%202.0-green)
-![Tests](https://img.shields.io/badge/tests-39%20passing-brightgreen)
+[![Tests](https://img.shields.io/badge/tests-399%20unit%20%2B%2067%20E2E-brightgreen)](https://github.com/kyrenbo/SecretBook/actions/workflows/ci.yml)
 
 **一个简单、安全、易用的本地密码管理工具**
 
@@ -103,7 +103,9 @@ python -m PyInstaller --onefile --icon=assets/app.ico --windowed main.py
 
 ```bash
 pip install pytest ruff
-pytest        # 39 个单元测试，无需安装 Qt
+pytest                 # 单元测试，无需安装 Qt
+pytest tests/e2e       # Web 版端到端用例，需 Playwright 与 Chromium
+pytest tests/test_desktop_theme.py tests/test_desktop_dialogs.py   # 桌面 Qt 级用例，需 PySide6
 ruff check .  # 代码检查
 ```
 
