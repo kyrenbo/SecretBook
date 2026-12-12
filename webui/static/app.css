@@ -114,6 +114,7 @@ svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; st
   transition:background-color 150ms ease; }
 .entry-row:hover { background:var(--canvas); }
 .entry-row.sel { background:var(--accent-soft); border-color:var(--accent); }
+.entry-row:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
 .avatar { width:34px; height:34px; border-radius:9px; display:flex; align-items:center;
   justify-content:center; font-weight:700; font-size:14px; flex:none;
   background:var(--accent-soft); color:var(--accent); }
@@ -151,7 +152,10 @@ svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; st
   font-size:11px; font-weight:600; letter-spacing:.5px; text-transform:uppercase;
   color:var(--text-mut); }
 .d-totp .code { font-family:Consolas,monospace; font-size:24px; letter-spacing:5px;
-  line-height:1.25; color:var(--text-pri); font-variant-numeric:tabular-nums; }
+  line-height:1.25; color:var(--text-pri); font-variant-numeric:tabular-nums;
+  display:block; width:100%; padding:0; border:0; background:transparent;
+  text-align:left; cursor:pointer; }
+.d-totp .code:hover { text-decoration:underline dotted; }
 .d-totp .bar { height:3px; margin-top:8px; border-radius:2px; background:var(--bd-sub);
   overflow:hidden; }
 .d-totp .bar i { display:block; height:100%; width:100%; background:var(--accent);
@@ -224,6 +228,7 @@ svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; st
 .form-body .in { margin-bottom:4px; }
 .pw-row { display:flex; gap:8px; }
 .pw-row .in { flex:1; }
+.pw-row .gen-len { flex:none; width:92px; text-align:center; }
 .pw-row .btn { flex:none; padding:8px 12px; }
 .strength-line { font-size:11.5px; min-height:16px; margin:2px 0; }
 .strength-line.g { color:var(--success); }

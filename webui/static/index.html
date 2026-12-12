@@ -83,7 +83,7 @@
     </header>
     <div class="columns">
       <div class="list-col">
-        <div id="entry-list" class="entry-list"></div>
+        <div id="entry-list" class="entry-list" role="listbox" aria-label="密码条目"></div>
       </div>
       <div class="detail-col" id="detail">
         <div class="empty-hint">← 从列表选择一条密码</div>
@@ -160,7 +160,9 @@
       <label for="f-password">密码 <span class="req">*</span></label>
       <div class="pw-row">
         <input id="f-password" class="in" type="password" autocomplete="off" spellcheck="false">
-        <button id="f-gen" class="btn ghost" title="生成强密码">🎲</button>
+        <input id="f-gen-len" class="in gen-len" type="number" min="8" max="64" value="16"
+               title="生成的密码长度（8–64 位）" aria-label="生成的密码长度">
+        <button id="f-gen" class="btn ghost" title="生成强密码">生成</button>
       </div>
       <div id="f-strength" class="strength-line"></div>
       <label for="f-url">网址</label>
