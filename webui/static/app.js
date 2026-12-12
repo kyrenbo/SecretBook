@@ -2,7 +2,14 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-let STATE = { items: [], currentId: null, filter: '', totpTimer: null };
+let STATE = {
+  items: [],            // 列表元数据（不含密码）
+  currentId: null,      // 当前选中条目 id
+  current: null,        // 当前选中条目详情（含明文密码——仅选中期间驻留内存）
+  selectSeq: 0,         // 选中序号（竞态防护）
+  showPw: false,        // 详情面板密码是否可见
+  filter: '', totpTimer: null,
+};
 
 // 本地 JSON API 传输层（fetch → Python 后端；替代 pywebview 桥）
 let backendDown = false;
@@ -187,46 +194,70 @@ $('search').addEventListener('input', e => {
 });
 
 /* ═══ 详情面板 ═══ */
+// 选中序号：快速连点时只认最后一次（迟到的 get_entry 响应不得覆盖当前选择）
 async function selectEntry(id) {
+  STATE.showPw = false;      // 换条目即恢复打码
   STATE.currentId = id;
+  const seq = ++STATE.selectSeq;
   renderList();
-  const e = await api.get_entry(id);
+  try {
+    const e = await api.get_entry(id);
+    if (seq !== STATE.selectSeq) return;
+    STATE.current = e;
+    renderDetail();
+  } catch (err) { /* 锁定/注销后的迟到响应：会话已变，丢弃 */ }
+}
+
+// 显示/隐藏密码只重绘当前详情，不重新拉条目——
+// 此前 toggle 后调 selectEntry 重新 get_entry，新对象没有显示状态，按钮形同失效
+function togglePassword() {
+  STATE.showPw = !STATE.showPw;
+  renderDetail();
+}
+
+function renderDetail() {
+  const e = STATE.current;
+  if (!e) return;
   const d = $('detail');
+  const shown = STATE.showPw;
   d.innerHTML = `
     <div class="d-title">${esc(e.website)}</div>
-    <div class="d-sub">${esc(e.category || '未分类')} ·
-      <span class="${e.strength >= 80 ? 'okish' : e.strength >= 50 ? 'dangerish' : ''}"
-      >强度 ${pillLabel(e.strength)}</span></div>
-    ${field('用户名', e.username, e.id, 'username')}
-    ${field(e.show_pw ? '密码（可见）' : '密码', e.show_pw ? e.password : '•'.repeat(Math.min(e.password.length, 14)), e.id, 'password', true)}
-    ${e.url ? field('网址', e.url, e.id, 'url') : ''}
-    ${e.has_totp ? totpBox(e.id) : ''}
+    <div class="d-sub">${esc(e.category || '未分类')} · 强度 ${pillLabel(e.strength)}</div>
+    ${field('用户名', e.username, 'username')}
+    ${field(shown ? '密码（可见）' : '密码',
+            shown ? e.password : '•'.repeat(Math.min(e.password.length, 14)),
+            'password', true, shown)}
+    ${e.url ? field('网址', e.url, 'url') : ''}
+    ${e.has_totp ? totpBox() : ''}
     ${e.notes ? `<div class="d-label">备注</div><div class="d-value">${esc(e.notes)}</div>` : ''}
     <div class="d-btns">
-      <button class="btn" onclick="window.api.edit_entry(${e.id})">编辑</button>
-      <button class="btn danger" onclick="window.api.delete_entry(${e.id})">删除</button>
+      <button class="btn" id="d-edit">编辑</button>
+      <button class="btn danger" id="d-delete">删除</button>
     </div>`;
   d.querySelectorAll('[data-copy]').forEach(b => {
     b.onclick = async () => {
-      const r = await api.copy_field(e.id, b.dataset.copy);
-      toast(r.message);
-      if (b.dataset.copy === 'password') startTotpPoll(e.id);
+      try {
+        const r = await api.copy_field(e.id, b.dataset.copy);
+        toast(r.message);
+      } catch (err) { toast(err.message); }
     };
   });
-  const tog = d.querySelector('[data-toggle]');
-  if (tog) tog.onclick = () => { e.show_pw = !e.show_pw; selectEntry(e.id); };
-  startTotpPoll(e.id);
+  d.querySelector('[data-toggle]').onclick = togglePassword;
+  $('d-edit').onclick = () => window.api.edit_entry(e.id);
+  $('d-delete').onclick = () => window.api.delete_entry(e.id);
+  if (e.has_totp) startTotpPoll(e.id);
+  else clearInterval(STATE.totpTimer);   // 无 TOTP 的条目不轮询（此前每秒一次空请求）
 }
 
-function field(label, value, id, fname, isPw = false) {
+function field(label, value, fname, isPw = false, revealed = false) {
   return `
     <div class="d-label">${label}</div>
-    <div class="d-field"><span class="d-value">${esc(value)}</span>
-      ${isPw ? `<button class="d-copy" data-toggle>显示</button>` : ''}
+    <div class="d-field"><span class="d-value${isPw ? ' mono' : ''}">${esc(value)}</span>
+      ${isPw ? `<button class="d-copy" data-toggle>${revealed ? '隐藏' : '显示'}</button>` : ''}
       <button class="d-copy" data-copy="${fname}">复制</button>
     </div>`;
 }
-function totpBox(id) {
+function totpBox() {
   return `
     <div class="d-totp" id="totp-box">
       <div class="meta">两步验证码</div>
