@@ -19,6 +19,7 @@ from utils.clipboard_guard import ClipboardGuard
 from utils.data_manager import DataManager
 from utils.health_report import scan_password_health
 from utils.password_tools import evaluate_strength
+from utils.password_tools import generate_password as make_password
 from utils.security_log import SecurityLog
 from utils.totp import generate_totp
 
@@ -34,9 +35,11 @@ class Bridge:
     MAX_UNLOCK_ATTEMPTS = 5   # 锁屏连续失败上限，达限升级强制注销（对齐桌面版）
     CONFIRM_WORD = 'EXPORT'   # 与桌面版 csv_warning_dialog 一致（区分大小写）
     # copy_field 可复制字段白名单（值为面向用户的字段名）。
-    # 此前 field 是任意键：传 'totp_secret' 就能把两步验证种子复制走，且不走自动清空
+    # 此前 field 是任意键：传 'totp_secret' 就能把两步验证种子复制走，且不走自动清空。
+    # totp_code 复制的是现算的 6 位验证码（30 秒内有效），不是条目里的种子
     COPYABLE_FIELDS: ClassVar[dict[str, str]] = {
         'username': '用户名', 'password': '密码', 'url': '网址', 'notes': '备注',
+        'totp_code': '验证码',
     }
 
     def __init__(self, data_dir: str | None = None):
@@ -104,12 +107,18 @@ class Bridge:
 
     # ---------- 锁屏遮罩（真锁定：只能凭主密码解锁；Esc 不退出） ----------
 
-    def lock(self):
-        """软锁定：保持会话、遮罩全部内容；连续失败达上限升级强制注销"""
+    def lock(self, reason: str = 'manual'):
+        """软锁定：保持会话、遮罩全部内容；连续失败达上限升级强制注销。
+
+        reason='idle' 是前端空闲超时触发的自动锁定——日志里与手动锁屏是两件事。
+        """
         self._require_login()
         self._locked = True
         self._unlock_failures = 0
-        self._log(events.EVENT_MANUAL_LOCK, '手动锁屏（遮罩）')
+        if reason == 'idle':
+            self._log(events.EVENT_LOCK, '空闲超时自动锁定')
+        else:
+            self._log(events.EVENT_MANUAL_LOCK, '手动锁屏（遮罩）')
         return {'ok': True, 'locked': True, 'user': self._logged_in_user}
 
     def lock_status(self):
@@ -189,6 +198,12 @@ class Bridge:
             return {'ok': False, 'message': '当前环境无剪贴板（headless），复制不可用'}
         for pwd in self.dm.get_user_passwords():
             if pwd.get('id') == entry_id:
+                if field == 'totp_code':
+                    secret = pwd.get('totp_secret', '')
+                    if not secret:
+                        return {'ok': False, 'message': '该条目未绑定两步验证'}
+                    pyperclip.copy(generate_totp(secret))
+                    return {'ok': True, 'message': '验证码已复制'}
                 if field == 'password':
                     secret = pwd.get('password', '')
                     pyperclip.copy(secret)
@@ -210,6 +225,35 @@ class Bridge:
                 remaining = 30 - int(time.time()) % 30
                 return {'code': code, 'remaining': remaining}
         return {}
+
+    # ---------- 密码工具 ----------
+    # 与桌面版共用 utils.password_tools。前端此前自带一套生成器和强度公式，各算各的：
+    # 像 abc12345 这样的顺序密码，前端公式算出「中 66」，后端判为「极弱 0」——
+    # 填表时看到的强度和存进去之后列表里的分数对不上
+
+    def generate_password(self, length=16, use_upper=True, use_lower=True,
+                          use_digits=True, use_symbols=True, exclude_ambiguous=True):
+        """生成密码学安全的随机密码（随机源是 secrets）"""
+        self._require_login()
+        try:
+            password = make_password(
+                length=int(length or 0), use_upper=bool(use_upper),
+                use_lower=bool(use_lower), use_digits=bool(use_digits),
+                use_symbols=bool(use_symbols), exclude_ambiguous=bool(exclude_ambiguous))
+        except (TypeError, ValueError):
+            return {'ok': False,
+                    'message': '生成参数不合法：长度需在 8-128 之间，且至少启用一类字符'}
+        return {'ok': True, 'password': password}
+
+    def evaluate_strength(self, password=''):
+        """强度评估：等级 / 熵 / 改进建议。score 与列表里的强度分数同源（等级 × 25）"""
+        self._require_login()
+        if not isinstance(password, str):
+            return {'ok': False, 'message': '参数不合法'}
+        result = evaluate_strength(password)   # 模块级函数（utils.password_tools）
+        return {'ok': True, 'score': result['score'] * 25, 'level': result['score'],
+                'label': result['label'], 'entropy': result['entropy'],
+                'suggestions': list(result['suggestions'])}
 
     # ---------- 写入操作 ----------
 

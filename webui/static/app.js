@@ -66,12 +66,14 @@ const api = {
   get_entry: (id) => call('get_entry', { entry_id: id }),
   copy_field: (id, field) => call('copy_field', { entry_id: id, field }),
   totp_code: (id) => call('totp_code', { entry_id: id }),
+  generate_password: (length) => call('generate_password', { length }),
+  evaluate_strength: (password) => call('evaluate_strength', { password }),
   health_scan: () => call('health_scan'),
   vault_stats: () => call('vault_stats'),
   export_csv: (confirm_word) => call('export_csv', { confirm_word }),
   export_state: () => call('export_state'),
   seclog_tail: () => call('seclog_tail'),
-  lock: () => call('lock'),
+  lock: (reason) => call('lock', { reason }),
   lock_status: () => call('lock_status'),
   unlock_attempt: (password) => call('unlock_attempt', { password }),
   heartbeat: () => call('heartbeat'),
@@ -210,11 +212,19 @@ $('logout-btn').onclick = async () => {
 };
 
 /* ═══ 主题 ═══ */
-function setTheme(light) {
+// 记在 localStorage：下次打开还是上次选的主题（主题是界面偏好，与账户无关）
+const THEME_KEY = 'sb_theme';
+function setTheme(light, persist = true) {
   document.body.classList.toggle('light', light);
   $('theme-label').textContent = light ? '深色主题' : '浅色主题';
+  if (persist) {
+    try { localStorage.setItem(THEME_KEY, light ? 'light' : 'dark'); }
+    catch (e) { /* 存不下（隐私模式等）：仅本次生效 */ }
+  }
 }
 $('theme-toggle').onclick = () => setTheme(!document.body.classList.contains('light'));
+try { if (localStorage.getItem(THEME_KEY) === 'light') setTheme(true, false); }
+catch (e) { /* 读不到：用默认的深色 */ }
 
 /* ═══ 导航 ═══ */
 document.querySelectorAll('.rail-item[data-nav]').forEach(b => {
@@ -253,13 +263,19 @@ function pillLabel(s) { return (s >= 80 ? '强 ' : s >= 50 ? '中 ' : '弱 ') + 
 
 function renderList() {
   const box = $('entry-list');
+  // 重绘会换掉全部行节点：键盘焦点原本在列表里的话，落回选中的那一行
+  const hadFocus = box.contains(document.activeElement);
   box.innerHTML = '';
   const needle = STATE.filter.toLowerCase();
   for (const e of STATE.items) {
     const hay = `${e.website} ${e.username} ${e.notes} ${e.category}`.toLowerCase();
     if (needle && !hay.includes(needle)) continue;
     const row = document.createElement('div');
-    row.className = 'entry-row' + (e.id === STATE.currentId ? ' sel' : '');
+    const selected = e.id === STATE.currentId;
+    row.className = 'entry-row' + (selected ? ' sel' : '');
+    row.tabIndex = 0;
+    row.setAttribute('role', 'option');
+    row.setAttribute('aria-selected', selected ? 'true' : 'false');
     row.innerHTML = `
       <div class="avatar">${esc((e.website || '？')[0].toUpperCase())}</div>
       <div class="entry-main"><div class="entry-name">${esc(e.website)}</div>
@@ -278,7 +294,21 @@ function renderList() {
       ? '<div class="empty-hint">没有匹配的条目</div>'
       : '<div class="empty-hint">密码库还是空的<br>点右上角「＋ 新增」添加第一条</div>';
   }
+  if (hadFocus) {
+    const back = box.querySelector('.entry-row.sel') || box.querySelector('.entry-row');
+    if (back) back.focus();
+  }
 }
+// 键盘在列表里上下移动：移动即选中（与鼠标点击一致）；Enter / 空格选中当前行
+$('entry-list').addEventListener('keydown', e => {
+  const rows = [...$('entry-list').querySelectorAll('.entry-row')];
+  const i = rows.indexOf(document.activeElement);
+  if (i < 0) return;
+  const target = e.key === 'ArrowDown' ? rows[i + 1] : e.key === 'ArrowUp' ? rows[i - 1]
+    : e.key === 'Home' ? rows[0] : e.key === 'End' ? rows[rows.length - 1] : null;
+  if (target) { e.preventDefault(); target.focus(); target.click(); }
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); rows[i].click(); }
+});
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"]/g,
@@ -342,8 +372,18 @@ function renderDetail() {
   d.querySelector('[data-toggle]').onclick = togglePassword;
   $('d-edit').onclick = () => editEntry(e.id);
   $('d-delete').onclick = () => deleteEntry(e.id);
-  if (e.has_totp) startTotpPoll(e.id);
-  else clearInterval(STATE.totpTimer);   // 无 TOTP 的条目不轮询（此前每秒一次空请求）
+  if (e.has_totp) {
+    // 验证码本身是个按钮：点一下复制（30 秒内有效，不走密码的自动清空）
+    $('totp-code').onclick = async () => {
+      try {
+        const r = await api.copy_field(e.id, 'totp_code');
+        toast(r.message);
+      } catch (err) { toast(err.message); }
+    };
+    startTotpPoll(e.id);
+  } else {
+    clearInterval(STATE.totpTimer);   // 无 TOTP 的条目不轮询（此前每秒一次空请求）
+  }
 }
 
 function field(label, value, fname, isPw = false, revealed = false) {
@@ -358,7 +398,8 @@ function totpBox() {
   return `
     <div class="d-totp" id="totp-box">
       <div class="meta">两步验证码<span id="totp-secs"></span></div>
-      <div class="code" id="totp-code">······</div>
+      <button class="code" id="totp-code" type="button" title="点击复制验证码"
+              aria-label="复制两步验证码">······</button>
       <div class="bar"><i id="totp-bar"></i></div>
     </div>`;
 }
@@ -532,9 +573,11 @@ $('export-banner-close').onclick = () => {
 };
 
 /* ═══ 锁屏遮罩 ═══ */
-async function lockNow() {
-  const r = await api.lock();
-  if (r.ok) showLockOverlay(r.user);
+async function lockNow(reason = 'manual') {
+  try {
+    const r = await api.lock(reason);
+    if (r.ok) showLockOverlay(r.user);
+  } catch (err) { /* 未登录 / 已锁定：无事可做 */ }
 }
 window.lockNow = lockNow;
 
@@ -584,6 +627,23 @@ $('lock-btn').onclick = () => lockNow();
 $('csv-export-btn').onclick = () => openCsvExport();
 $('lock-pass').addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock(); });
 
+/* ═══ 空闲自动锁定 ═══
+ * 对齐桌面版的默认值：10 分钟没有任何操作就锁屏。
+ * 按键、点击、滚动、触摸、指针移动都算操作。每 15 秒检查一次，
+ * 所以实际锁定发生在超时后的 0~15 秒之间。 */
+const IDLE_LOCK_MS = 10 * 60 * 1000;
+let lastActivityAt = Date.now();
+for (const type of ['keydown', 'mousedown', 'wheel', 'touchstart', 'pointermove']) {
+  document.addEventListener(type, () => { lastActivityAt = Date.now(); },
+                            { capture: true, passive: true });
+}
+function checkIdle() {
+  if ($('view-main').classList.contains('hidden')) return;                 // 没登录：没什么可锁
+  if (!$('lock-overlay').classList.contains('hidden')) return;             // 已经锁了
+  if (Date.now() - lastActivityAt >= IDLE_LOCK_MS) lockNow('idle');
+}
+setInterval(checkIdle, 15000);
+
 function locate(id) {
   switchPage('entries');
   selectEntry(id);
@@ -611,7 +671,7 @@ async function renderLogs() {
 }
 
 
-/* ═══ Ctrl+K 快速搜索 ═══ */
+/* ═══ 全局快捷键：Ctrl+K 快速搜索 / Ctrl+L 锁屏 / Esc 关闭弹窗 ═══ */
 const quick = $('quick');
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -621,10 +681,29 @@ document.addEventListener('keydown', e => {
     $('quick-input').value = '';
     quickFilter('');
     $('quick-input').focus();
-  } else if (e.key === 'Escape' && !quick.classList.contains('hidden')) {
-    quick.classList.add('hidden');
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') {
+    if ($('view-main').classList.contains('hidden')) return;   // 没登录：留给浏览器
+    e.preventDefault();
+    if (!$('lock-overlay').classList.contains('hidden')) return;
+    lockNow('manual');
+  } else if (e.key === 'Escape') {
+    // 锁屏遮罩不响应 Esc（真锁定：只能凭主密码解锁）
+    if (!$('lock-overlay').classList.contains('hidden')) return;
+    if (!quick.classList.contains('hidden')) quick.classList.add('hidden');
+    else if (!$('form-modal').classList.contains('hidden')) closeForm();
+    else if (!$('csv-modal').classList.contains('hidden')) closeCsvExport();
   }
 });
+// 点弹窗的遮罩空白处关闭（按下与松开都在卡片外才算；从卡片内拖出去松开不算）
+for (const [id, close] of [['form-modal', closeForm], ['csv-modal', closeCsvExport],
+                           ['quick', () => quick.classList.add('hidden')]]) {
+  const backdrop = $(id);
+  backdrop.addEventListener('mousedown', e => { if (e.target === backdrop) backdrop._outside = true; });
+  backdrop.addEventListener('mouseup', e => {
+    if (backdrop._outside && e.target === backdrop) close();
+    backdrop._outside = false;
+  });
+}
 $('quick-input').addEventListener('input', e => quickFilter(e.target.value));
 $('quick-input').addEventListener('keydown', e => {
   const rows = [...document.querySelectorAll('#quick-results .q-row')];
@@ -669,43 +748,12 @@ async function quickCopy(id) {
 }
 
 /* ═══ 新增/编辑/删除——真实表单 ═══ */
-const GEN_UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-const GEN_LOWER = 'abcdefghijkmnopqrstuvwxyz';
-const GEN_DIGITS = '23456789';
-const GEN_SYMBOLS = '!@#$%^&*';
+// 生成的密码长度范围（下限与桌面版生成器一致）
+const GEN_MIN = 8, GEN_MAX = 64;
 const FORM = {
   mode: null,   // 'add' | 'edit'
   id: null,
 };
-
-function genPassword(len = 16) {
-  const sets = [GEN_UPPER, GEN_LOWER, GEN_DIGITS, GEN_SYMBOLS];
-  const buf = new Uint32Array(len);
-  crypto.getRandomValues(buf);
-  // 四类各保底一位（满足复杂度要求），剩余从全池随机
-  const chars = sets.map((set, i) => set[buf[i] % set.length]);
-  const pool = sets.join('');
-  for (let i = sets.length; i < len; i++) chars.push(pool[buf[i] % pool.length]);
-  // Fisher-Yates 洗牌（避免四类字符固定在开头形成模式）
-  for (let i = chars.length - 1; i > 0; i--) {
-    const j = buf[i] % (i + 1);
-    [chars[i], chars[j]] = [chars[j], chars[i]];
-  }
-  return chars.join('');
-}
-
-function strengthOf(pw) {
-  if (!pw) return { score: 0, label: '空' };
-  let classes = 0;
-  if (/[a-z]/.test(pw)) classes++;
-  if (/[A-Z]/.test(pw)) classes++;
-  if (/[0-9]/.test(pw)) classes++;
-  if (/[^a-zA-Z0-9]/.test(pw)) classes++;
-  const entropy = pw.length * Math.log2(Math.max(classes, 1) * (classes >= 3 ? 8 : 12));
-  const score = Math.min(100, Math.round(entropy * 1.8));
-  const label = score >= 80 ? '强' : score >= 50 ? '中' : '弱';
-  return { score, label };
-}
 
 function openForm(mode, entry) {
   FORM.mode = mode;
@@ -730,17 +778,42 @@ function closeForm() {
   $('f-password').value = '';   // 关闭即清：明文密码不在隐藏的表单里驻留
 }
 
-$('f-gen').onclick = () => {
-  const pw = genPassword(16);
-  $('f-password').value = pw;
-  $('f-password').type = 'text';
-  updateStrength();
+// 生成与强度评估都走后端（与桌面版、与列表里的强度分数是同一套实现）。
+// 此前前端自带一份：公式各算各的——像 abc12345 这样的顺序密码，表单里显示「中 66」，
+// 存进去之后列表里却是「极弱」
+$('f-gen').onclick = async () => {
+  const len = Math.min(GEN_MAX, Math.max(GEN_MIN, Number($('f-gen-len').value) || 16));
+  $('f-gen-len').value = len;
+  $('f-gen').disabled = true;
+  try {
+    const r = await api.generate_password(len);
+    if (!r.ok) { $('form-err').textContent = r.message || '生成失败'; return; }
+    $('f-password').value = r.password;
+    $('f-password').type = 'text';
+    await updateStrength();
+  } catch (err) {
+    $('form-err').textContent = err.message;
+  } finally {
+    $('f-gen').disabled = false;
+  }
 };
-$('f-password').addEventListener('input', updateStrength);
-function updateStrength() {
-  const s = strengthOf($('f-password').value);
+let strengthSeq = 0, strengthTimer = null;
+$('f-password').addEventListener('input', () => {
+  clearTimeout(strengthTimer);       // 停下来再问，不是每敲一个字符发一次请求
+  strengthTimer = setTimeout(updateStrength, 150);
+});
+async function updateStrength() {
+  const pw = $('f-password').value, seq = ++strengthSeq;
   const el = $('f-strength');
-  el.textContent = s.score ? `强度：${s.label} ${s.score}` : '';
+  if (!pw) { el.textContent = ''; el.className = 'strength-line'; return; }
+  let s;
+  try { s = await api.evaluate_strength(pw); }
+  catch (err) { return; }             // 未登录 / 已锁定：不显示
+  if (seq !== strengthSeq) return;    // 迟到的结果不得覆盖更新的输入
+  if (!s.ok) return;
+  // 措辞与列表里的强度标签一致（强 / 中 / 弱 + 分数）；后端给的改进建议缀在后面
+  const hint = s.suggestions.length ? ` · ${s.suggestions[0]}` : '';
+  el.textContent = `强度：${pillLabel(s.score)}${hint}`;
   el.className = 'strength-line ' + (s.score >= 80 ? 'g' : s.score >= 50 ? 'o' : 'r');
 }
 $('form-cancel').onclick = closeForm;
