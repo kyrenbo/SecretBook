@@ -72,3 +72,7 @@ ignore = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    # Web UI 端到端用例：真实浏览器 + 真实本地服务；未装 Playwright 时整套 skip
+    "e2e: Web UI end-to-end (real browser; skipped when Playwright is not installed)",
+]
