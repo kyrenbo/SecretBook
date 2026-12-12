@@ -55,12 +55,14 @@ class HealthDashboardWidget(QWidget):
         bar.setFormat(f'{score}')
         bar.setFixedWidth(120)
         bar.setFixedHeight(26)
+        # 注意：只有 f-string 里的 {{ }} 才会还原成 { }；普通字符串里写 }} 就是字面量，
+        # 整段 QSS 会解析失败（「Could not parse stylesheet」）——此前最后一行正是如此
         bar.setStyleSheet(
             f"QProgressBar {{ background:{pack['bg.surface']};"
             f'border:1px solid {pack["border.subtle"]}; border-radius:8px;'
             f'font-weight:700; font-size:13px; color:{pack["text.primary"]};}}'
             f'QProgressBar::chunk {{ background:{pack["accent.base"]};'
-            'border-radius:7px; }}')
+            'border-radius:7px; }')
         hl.addWidget(bar)
 
         label = QLabel()
