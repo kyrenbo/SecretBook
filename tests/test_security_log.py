@@ -1,7 +1,38 @@
-"""安全日志测试：线程安全/环形上限/过滤/不落盘"""
+"""安全日志测试：线程安全/环形上限/过滤/不落盘/事件词表完整性"""
 import threading
 
+import utils.security_log as events
 from utils.security_log import SecurityLog
+
+
+class TestEventVocabulary:
+    """事件词表守口：每个事件常量都必须有中文标签——漏登记的会在界面上显示英文事件名
+    （手动锁屏事件 lock_overlay 就这样在界面上裸奔过）"""
+
+    def test_every_event_constant_has_a_label(self):
+        constants = {v for k, v in vars(events).items()
+                     if k.startswith('EVENT_') and isinstance(v, str)}
+        assert len(constants) >= 12
+        missing = constants - set(events.EVENT_LABELS)
+        assert not missing, f'事件缺中文标签: {missing}'
+
+    def test_labels_are_chinese(self):
+        import re
+        bad = {k: v for k, v in events.EVENT_LABELS.items()
+               if not re.search(r'[\u4e00-\u9fff]', v)}
+        assert not bad, bad
+
+    def test_entries_for_filters_by_account(self):
+        log = SecurityLog()
+        log.record('login_success', '登录 alice', user='alice')
+        log.record('login_success', '登录 bob', user='bob')
+        log.record('login_failure', '登录失败 alice', user='alice')
+        assert [e.detail for e in log.entries_for('alice')] == ['登录失败 alice', '登录 alice']
+        assert [e.detail for e in log.entries_for('bob')] == ['登录 bob']
+        assert log.entries_for('carol') == []
+        # 没打账户标的事件不属于任何人
+        log.record('export', 'x')
+        assert all(e.detail != 'x' for u in ('alice', 'bob') for e in log.entries_for(u))
 
 
 class TestBasics:

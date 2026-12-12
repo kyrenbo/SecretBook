@@ -37,6 +37,7 @@ EVENT_LABELS = {
     EVENT_LOCK: '自动锁定',
     EVENT_MANUAL_LOCK: '锁屏',
     EVENT_EXPORT: '导出加密备份',
+    EVENT_IMPORT: '导入',
     EVENT_CSV_PLAINTEXT: '明文 CSV 导出',
     EVENT_EXPORT_DENIED: '导出被拒绝',
     EVENT_REVERT: '版本回滚',

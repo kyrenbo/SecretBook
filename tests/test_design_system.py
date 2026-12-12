@@ -10,6 +10,7 @@ from utils.qss_builder import danger_button_qss, global_qss, primary_button_qss
 from utils.styles import StyleManager, ThemeManager
 
 PLACEHOLDER_RE = re.compile(r'\{[a-z][a-z_.]+\}')
+QSS_BUILDERS = (global_qss, primary_button_qss, danger_button_qss)
 
 
 class TestThemePacks:
@@ -64,6 +65,39 @@ class TestQssPurity:
         qss = global_qss('light')
         for state in (':hover', ':focus', ':pressed', ':disabled'):
             assert state in qss
+
+
+class TestQssWellFormed:
+    """QSS 形态防线：交给 Qt 的必须是一张它解析得了的样式表。
+
+    占位符检查（TestQssPurity）不够：模板曾按 f-string 习惯写成 {{ }}，而它们是
+    普通字符串，令牌替换并不还原花括号——占位符确实都替换了，上面的用例全绿，
+    Qt 却解析失败，整张应用样式表被静默丢弃，全局主题因此从未生效过。
+    （Qt 实际画出来的像素见 tests/test_desktop_theme.py）
+    """
+
+    @pytest.mark.parametrize('theme', ['light', 'dark'])
+    def test_no_escaped_braces(self, theme):
+        for build in QSS_BUILDERS:
+            qss = build(theme)
+            assert '{{' not in qss and '}}' not in qss
+
+    @pytest.mark.parametrize('theme', ['light', 'dark'])
+    def test_every_rule_is_one_selector_block(self, theme):
+        """去掉注释后，每条规则都是 `选择器 { 声明 }`：花括号成对、不嵌套、不为空"""
+        qss = re.sub(r'/\*.*?\*/', '', global_qss(theme), flags=re.S)
+        rules = [rule.strip() for rule in qss.split('}') if rule.strip()]
+        assert len(rules) > 20
+        for rule in rules:
+            assert rule.count('{') == 1, f'花括号不成对: {rule[:60]}'
+            selector, _, declarations = rule.partition('{')
+            assert selector.strip() and declarations.strip(), f'空规则: {rule[:60]}'
+
+    @pytest.mark.parametrize('theme', ['light', 'dark'])
+    def test_component_qss_is_one_rule_each(self, theme):
+        for build in (primary_button_qss, danger_button_qss):
+            qss = build(theme)
+            assert qss.count('{') == qss.count('}') == qss.count('QPushButton')
 
 
 class TestCompatLayer:
