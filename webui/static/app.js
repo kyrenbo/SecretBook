@@ -158,6 +158,8 @@ $('login-btn').onclick = async () => {
   }
 };
 $('login-pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('login-btn').click(); });
+$('login-user').addEventListener('keydown', e => { if (e.key === 'Enter') $('login-pass').focus(); });
+$('login-user').focus();   // 打开即落在用户名框，直接开打
 
 $('logout-btn').onclick = async () => {
   try {
@@ -219,16 +221,22 @@ function renderList() {
     const row = document.createElement('div');
     row.className = 'entry-row' + (e.id === STATE.currentId ? ' sel' : '');
     row.innerHTML = `
-      <div class="avatar">${(e.website || '？')[0].toUpperCase()}</div>
+      <div class="avatar">${esc((e.website || '？')[0].toUpperCase())}</div>
       <div class="entry-main"><div class="entry-name">${esc(e.website)}</div>
       <div class="entry-user">${esc(e.username)}</div></div>
-      ${e.has_totp ? '<span class="totp">••••••</span>' : ''}
-      <span class="pill ${pillCls(e.strength)}">${pillLabel(e.strength)}</span>`;
+      <div class="entry-meta">
+        ${e.category ? `<span class="entry-cat">${esc(e.category)}</span>` : ''}
+        ${e.has_totp ? '<span class="badge" title="已绑定两步验证">2FA</span>' : ''}
+        <span class="pill ${pillCls(e.strength)}">${pillLabel(e.strength)}</span>
+      </div>`;
     row.onclick = () => selectEntry(e.id);
     box.appendChild(row);
   }
   if (!box.children.length) {
-    box.innerHTML = '<div class="empty-hint">没有匹配的条目</div>';
+    // 空库与「搜不到」是两种状态，文案不能混用
+    box.innerHTML = STATE.items.length
+      ? '<div class="empty-hint">没有匹配的条目</div>'
+      : '<div class="empty-hint">密码库还是空的<br>点右上角「＋ 新增」添加第一条</div>';
   }
 }
 
@@ -309,8 +317,9 @@ function field(label, value, fname, isPw = false, revealed = false) {
 function totpBox() {
   return `
     <div class="d-totp" id="totp-box">
-      <div class="meta">两步验证码</div>
+      <div class="meta">两步验证码<span id="totp-secs"></span></div>
       <div class="code" id="totp-code">······</div>
+      <div class="bar"><i id="totp-bar"></i></div>
     </div>`;
 }
 function startTotpPoll(id) {
@@ -327,8 +336,9 @@ function startTotpPoll(id) {
     const el = $('totp-code');
     if (r && r.code && el) {
       el.textContent = r.code;
-      const meta = document.querySelector('#totp-box .meta');
-      if (meta) meta.textContent = `两步验证码 · ${r.remaining}s`;
+      const secs = $('totp-secs'), bar = $('totp-bar');
+      if (secs) secs.textContent = `${r.remaining}s`;
+      if (bar) bar.style.width = `${Math.max(0, r.remaining / 30 * 100)}%`;
     }
   }, 1000);
 }
@@ -354,7 +364,7 @@ async function renderHealth() {
       <div class="card"><div class="n" style="color:${r.stale.length ? 'var(--warn)' : 'var(--success)'}">${r.stale.length}</div><div class="l">超龄未更换</div></div>
       <div class="card"><div class="n" style="color:var(--info)">${r.totp_count} / ${r.total}</div><div class="l">已启用 2FA</div></div>
     </div>
-    <div class="fix-list"><div class="fix-head">需要处理（双击定位）</div>
+    <div class="fix-list"><div class="fix-head">需要处理（点击定位）</div>
     ${rows.join('') || '<div class="fix-row">✓ 没有需要处理的项目</div>'}</div>`;
 }
 async function renderStats() {
