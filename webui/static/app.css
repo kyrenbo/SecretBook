@@ -180,11 +180,23 @@ svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; st
 .fix-row { display:flex; align-items:center; gap:10px; padding:10px 0;
   border-top:1px solid var(--bd-sub); font-size:13px; cursor:pointer; }
 .fix-row:hover { opacity:.85; }
+.fix-go { margin-left:auto; color:var(--accent); }
 
-/* 日志 */
+/* 日志：时间 / 事件标签（按语义着色）/ 详情 */
 .logs { flex:1; overflow-y:auto; padding:16px 20px; font-size:13px; }
-.log-row { display:flex; gap:12px; padding:8px 0; border-bottom:1px dashed var(--bd-sub); }
+.log-row { display:flex; align-items:center; gap:12px; padding:8px 0;
+  border-bottom:1px dashed var(--bd-sub); }
 .log-row .t { color:var(--text-mut); font-family:Consolas,monospace; font-size:11px; flex:none; }
+.log-row .ev { flex:none; min-width:96px; text-align:center; font-size:11px; font-weight:600;
+  padding:2px 8px; border-radius:9px; background:var(--th); }
+.log-row .ev.g { color:var(--success); background:var(--accent-soft); }
+.log-row .ev.r { color:var(--danger); background:var(--danger-soft); }
+.log-row .ev.o { color:var(--warn); background:var(--warn-soft); }
+.log-row .ev.i { color:var(--info); }
+.log-row .dt { color:var(--text-sec); }
+
+/* CSV 三段式的勾选行 */
+.csv-ack { display:block; margin-top:12px; }
 
 /* Ctrl+K 浮层（Raycast/Spotlight 式） */
 .quick { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:50;

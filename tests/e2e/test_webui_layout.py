@@ -5,6 +5,8 @@
 存在了四天没人发现——因为当时的验收只拍了带内联 CSS 的独立 demo 页。
 这些用例直接量真实入口的盒子模型，结构再错位立刻红。
 """
+import re
+
 import pytest
 
 from .conftest import expect
@@ -82,12 +84,9 @@ class TestDetailPanel:
         assert styles == ['1px', 'solid', '8px'], styles
         bar = logged_in.page.locator('#totp-bar')
         expect(bar).to_be_visible()
-        # 轮询每秒一次：等第一帧写入内联宽度
-        logged_in.page.wait_for_function(
-            "() => document.getElementById('totp-bar').style.width !== ''")
-        width = logged_in.page.evaluate(
-            "() => document.getElementById('totp-bar').style.width")
-        assert width.endswith('%'), f'倒计时条应随剩余秒数变化: {width!r}'
+        # 轮询每秒一次：等第一帧写入内联宽度。
+        # （不能用 wait_for_function——它内部走 eval，会被本项目的严格 CSP 拦掉）
+        expect(bar).to_have_attribute('style', re.compile(r'width:\s*[\d.]+%'))
 
     def test_list_row_shows_category_and_2fa_badge(self, logged_in):
         first = logged_in.rows().nth(0)

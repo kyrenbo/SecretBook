@@ -1,7 +1,24 @@
-/* SecretBook Web UI——pywebview 桥调用层 */
+/* SecretBook Web UI——本地 JSON API 传输层 + 工作台逻辑 */
 'use strict';
 
 const $ = (id) => document.getElementById(id);
+
+/* ═══ 会话令牌 ═══
+ * 后端每次启动随机生成，经 URL fragment（#token=…）送达——fragment 不进 HTTP 请求行，
+ * 也不随 Referer 外泄。读到后立即从地址栏抹掉并存 sessionStorage（仅本标签页；刷新不丢）。
+ * 不带 / 带错令牌的请求一律被后端 401：同机其他进程、浏览器里的其他网页都调不动 API。 */
+const TOKEN = (() => {
+  const m = location.hash.match(/[#&]token=([^&]+)/);
+  if (m) {
+    let token = m[1];
+    try { token = decodeURIComponent(token); } catch (e) { /* 保持原样 */ }
+    try { sessionStorage.setItem('sb_token', token); } catch (e) { /* 存不下也先用在内存里 */ }
+    history.replaceState(null, '', location.pathname + location.search);   // 抹掉地址栏里的令牌
+    return token;
+  }
+  try { return sessionStorage.getItem('sb_token') || ''; } catch (e) { return ''; }
+})();
+
 let STATE = {
   items: [],            // 列表元数据（不含密码）
   currentId: null,      // 当前选中条目 id
@@ -11,24 +28,36 @@ let STATE = {
   filter: '', totpTimer: null,
 };
 
-// 本地 JSON API 传输层（fetch → Python 后端；替代 pywebview 桥）
+// 本地 JSON API 传输层（fetch → Python 后端）
 let backendDown = false;
 async function call(method, payload) {
   let r;
   try {
     r = await fetch('/api/' + method, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-SecretBook-Token': TOKEN },
       body: JSON.stringify(payload || {}),
     });
   } catch (err) {
     backendDown = true;
-    throw new Error('后端服务未连接——请重新运行 main_web.py 启动程序');
+    const e = new Error('后端服务未连接——请重新运行 main_web.py 启动程序');
+    e.network = true;
+    throw e;
   }
   backendDown = false;
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+  if (!r.ok) {
+    if (r.status === 401 && data.code === 'bad_token') tokenLost();
+    throw new Error(data.error || ('HTTP ' + r.status));
+  }
   return data;
+}
+function tokenLost() {
+  // 页面不是从 main_web.py 给出的完整地址打开的，或后端已重启（旧令牌失效）
+  if ($('view-main').classList.contains('hidden')) {
+    $('login-msg').style.color = 'var(--danger)';
+    $('login-msg').textContent = '缺少有效的会话令牌——请用 main_web.py 重新启动，并从它打印的完整地址打开';
+  }
 }
 const api = {
   login: (username, password) => call('login', { username, password }),
@@ -50,22 +79,33 @@ const api = {
   update_entry: (p) => call('update_entry', p),
   delete_entry: (p) => call('delete_entry', p),
 };
-setInterval(() => api.heartbeat().catch(() => {
-  if (!backendDown) {
+setInterval(() => api.heartbeat().then(r => {
+  // 后端的一次性提示经心跳捎带（如「剪贴板中的密码已自动清除」）
+  (r.notifications || []).forEach(toast);
+}).catch(err => {
+  if (err.network && !backendDown) {
     backendDown = true;
     toast('与后端服务断开——请重新运行 main_web.py');
   }
 }), 3000);
 
-// ?demo=1：自动登录演示流（视觉验收用；正式入口不带参数不受影响）
+// ?demo=1：视觉验收入口。仅 main_web.py --selftest 启动的后端才开放 /api/demo_seed
+// （那个模式用的是隔离的临时数据目录）；正式模式下该接口 404，这里什么也不会发生。
+// 前端不再内置任何演示凭据。
 if (new URLSearchParams(location.search).get('demo') === '1') {
   setTimeout(async () => {
-    await api.login('selftest', 'Str0ng!Pass');
-    await loadEntries();
-    setTimeout(() => {
-      const rows = document.querySelectorAll('#entry-list .entry-row');
-      if (rows[1]) rows[1].click();
-    }, 300);
+    try {
+      const r = await fetch('/api/demo_seed',
+        { headers: { 'X-SecretBook-Token': TOKEN } });
+      if (!r.ok || !(await r.json()).ok) return;
+      $('view-login').classList.add('hidden');
+      $('view-main').classList.remove('hidden');
+      await loadEntries();
+      setTimeout(() => {
+        const rows = document.querySelectorAll('#entry-list .entry-row');
+        if (rows[1]) rows[1].click();
+      }, 300);
+    } catch (e) { /* 正式模式：无事发生 */ }
   }, 200);
 }
 
@@ -300,8 +340,8 @@ function renderDetail() {
     };
   });
   d.querySelector('[data-toggle]').onclick = togglePassword;
-  $('d-edit').onclick = () => window.api.edit_entry(e.id);
-  $('d-delete').onclick = () => window.api.delete_entry(e.id);
+  $('d-edit').onclick = () => editEntry(e.id);
+  $('d-delete').onclick = () => deleteEntry(e.id);
   if (e.has_totp) startTotpPoll(e.id);
   else clearInterval(STATE.totpTimer);   // 无 TOTP 的条目不轮询（此前每秒一次空请求）
 }
@@ -350,13 +390,13 @@ async function renderHealth() {
              : r.health_score >= 60 ? 'var(--warn)' : 'var(--danger)';
   const rows = [];
   for (const s of r.stale) rows.push(
-    `<div class="fix-row" onclick="locate(${s.id})"><span class="pill r">立即</span>
-     更换 ${esc(s.website)} 密码（超龄）<span style="margin-left:auto;color:var(--accent)">→</span></div>`);
+    `<div class="fix-row" data-locate="${s.id}"><span class="pill r">立即</span>
+     更换 ${esc(s.website)} 密码（超龄）<span class="fix-go">→</span></div>`);
   for (const w of r.weak) rows.push(
-    `<div class="fix-row" onclick="locate(${w.id})"><span class="pill o">建议</span>
-     加强 ${esc(w.website)} 密码（弱 ${w.score}）<span style="margin-left:auto;color:var(--accent)">→</span></div>`);
+    `<div class="fix-row" data-locate="${w.id}"><span class="pill o">建议</span>
+     加强 ${esc(w.website)} 密码（弱 ${w.score}）<span class="fix-go">→</span></div>`);
   $('dash').innerHTML = `
-    <div class="hero"><div class="big">${r.health_score}</div>
+    <div class="hero"><div class="big" style="color:${tone}">${r.health_score}</div>
       <div class="desc"><b>${r.health_score >= 80 ? '良好' : r.health_score >= 60 ? '一般，建议处理' : '需要立即处理'}</b>
       <span>与 CLI / 健康报告同口径实时计算</span></div></div>
     <div class="cards">
@@ -366,6 +406,9 @@ async function renderHealth() {
     </div>
     <div class="fix-list"><div class="fix-head">需要处理（点击定位）</div>
     ${rows.join('') || '<div class="fix-row">✓ 没有需要处理的项目</div>'}</div>`;
+  // 事件绑定走 addEventListener 语义（CSP 禁内联事件处理器）
+  $('dash').querySelectorAll('[data-locate]').forEach(
+    el => { el.onclick = () => locate(Number(el.dataset.locate)); });
 }
 async function renderStats() {
   const s = await api.vault_stats();
@@ -407,37 +450,54 @@ function renderCsvStage() {
       • 任何能读取该文件的程序/人都能拿到你的<b>全部密码</b><br>
       • 文件内容不受本应用加密保护，也无法撤回<br>
       • Excel 打开时需警惕公式注入（本应用已做防护转义）</div>
-      <div class="csv-row"><button class="btn" onclick="closeCsvExport()">取消</button>
-      <button class="btn primary" onclick="csvStage=2;renderCsvStage()">我了解了，继续</button></div>`;
+      <div class="csv-row"><button class="btn" data-csv="cancel">取消</button>
+      <button class="btn primary" data-csv="next">我了解了，继续</button></div>`;
   } else if (csvStage === 2) {
     body.innerHTML = `
       <div class="csv-warn">请确认你了解以下风险</div>
-      <label style="display:block;margin-top:12px"><input type="checkbox" id="csv-ack">
+      <label class="csv-ack"><input type="checkbox" id="csv-ack">
       我了解导出的 CSV 文件包含全部密码明文，并自行承担保管责任</label>
-      <div class="csv-row"><button class="btn" onclick="csvStage=1;renderCsvStage()">上一步</button>
-      <button class="btn primary" id="csv-continue" disabled onclick="csvStage=3;renderCsvStage()">继续</button></div>`;
+      <div class="csv-row"><button class="btn" data-csv="back">上一步</button>
+      <button class="btn primary" id="csv-continue" disabled data-csv="next">继续</button></div>`;
     $('csv-ack').onchange = e => { $('csv-continue').disabled = !e.target.checked; };
   } else {
     body.innerHTML = `
       <div class="csv-warn">最后一步：输入确认词</div>
-      <label style="display:block;margin-top:12px">输入 EXPORT（区分大小写）以解锁导出：</label>
-      <input id="csv-confirm" class="in" placeholder="EXPORT">
+      <label class="csv-ack">输入 EXPORT（区分大小写）以解锁导出：</label>
+      <input id="csv-confirm" class="in" placeholder="EXPORT" autocomplete="off">
       <div class="login-msg" id="csv-hint"></div>
-      <div class="csv-row"><button class="btn" onclick="csvStage=2;renderCsvStage()">上一步</button>
-      <button class="btn danger" onclick="doCsvExport()">确认导出</button></div>`;
+      <div class="csv-row"><button class="btn" data-csv="back">上一步</button>
+      <button class="btn danger" data-csv="export">确认导出</button></div>`;
     setTimeout(() => $('csv-confirm').focus(), 0);
   }
+  // 绑定走 onclick 属性赋值（CSP 禁内联事件处理器）
+  body.querySelectorAll('[data-csv]').forEach(b => { b.onclick = () => csvAction(b.dataset.csv); });
+}
+
+function csvAction(action) {
+  if (action === 'cancel') return closeCsvExport();
+  if (action === 'back') csvStage -= 1;
+  else if (action === 'next') csvStage += 1;
+  else return doCsvExport();
+  renderCsvStage();
 }
 
 async function doCsvExport() {
   const word = $('csv-confirm').value;
-  const r = await api.export_csv(word);
+  let r;
+  try {
+    r = await api.export_csv(word);
+  } catch (err) {
+    $('csv-hint').textContent = err.message;
+    return;
+  }
   if (!r.ok) {
     $('csv-hint').textContent = r.message || '导出失败';
     return;
   }
   closeCsvExport();
-  const blob = new Blob(['﻿' + r.csv], { type: 'text/csv;charset=utf-8' });
+  // BOM 前缀：Excel 直接打开不乱码（build_csv 只出正文）
+  const blob = new Blob(['\ufeff' + r.csv], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -528,13 +588,25 @@ function locate(id) {
   switchPage('entries');
   selectEntry(id);
 }
-window.locate = locate;
 
 /* ═══ 日志 ═══ */
+// 事件色调：后端 seclog_tail 给出与桌面版同词表的中文标签（label）
+const LOG_TONE = {
+  login_success: 'g', login_failure: 'r', csv_plaintext_export: 'r',
+  export_denied: 'o', delete_entry: 'r', lock_overlay: 'i', auto_lock: 'i', logout: 'm',
+};
 async function renderLogs() {
-  const r = await api.seclog_tail(80);
-  $('logs').innerHTML = r.items.map(i =>
-    `<div class="log-row"><span class="t">${esc(i.time)}</span><span>${esc(i.action)} · ${esc(i.detail || '')}</span></div>`
+  let r;
+  try {
+    r = await api.seclog_tail(80);
+  } catch (e) {
+    $('logs').innerHTML = '<div class="empty-hint">日志暂不可用</div>';
+    return;
+  }
+  $('logs').innerHTML = r.items.map(i => `
+    <div class="log-row"><span class="t">${esc(i.time)}</span>
+      <span class="ev ${LOG_TONE[i.event] || 'm'}">${esc(i.label || i.event)}</span>
+      <span class="dt">${esc(i.detail || '')}</span></div>`
   ).join('') || '<div class="empty-hint">暂无日志</div>';
 }
 
@@ -595,7 +667,6 @@ async function quickCopy(id) {
   toast(r.message);
   quick.classList.add('hidden');
 }
-window.notify = (msg) => toast(msg);
 
 /* ═══ 新增/编辑/删除——真实表单 ═══ */
 const GEN_UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -706,24 +777,23 @@ $('form-save').onclick = async () => {
 /* api.add_entry / update_entry / delete_entry 已在传输层定义——这里只挂 UI 入口 */
 $('add-btn').onclick = () => openForm('add');
 
-window.api = {
-  edit_entry: async (id) => {
-    const e = await api.get_entry(id);
-    openForm('edit', { id: e.id, website: e.website, username: e.username,
-                       password: e.password, url: e.url,
-                       category: e.category, notes: e.notes });
-  },
-  delete_entry: async (id) => {
-    if (!confirm('确定删除这条密码？删除后不可恢复。')) return;
-    let r;
-    try {
-      r = await api.delete_entry({ entry_id: id });
-    } catch (err) { toast(err.message); return; }
-    toast(r.message);
-    STATE.current = null;       // 明文密码随条目一起离开内存
-    STATE.showPw = false;
-    STATE.currentId = null;
-    $('detail').innerHTML = '<div class="empty-hint">← 从列表选择一条密码</div>';
-    await loadEntries();
-  },
-};
+async function editEntry(id) {
+  const e = await api.get_entry(id);
+  openForm('edit', { id: e.id, website: e.website, username: e.username,
+                     password: e.password, url: e.url,
+                     category: e.category, notes: e.notes });
+}
+
+async function deleteEntry(id) {
+  if (!confirm('确定删除这条密码？删除后不可恢复。')) return;
+  let r;
+  try {
+    r = await api.delete_entry({ entry_id: id });
+  } catch (err) { toast(err.message); return; }
+  toast(r.message);
+  STATE.current = null;       // 明文密码随条目一起离开内存
+  STATE.showPw = false;
+  STATE.currentId = null;
+  $('detail').innerHTML = '<div class="empty-hint">← 从列表选择一条密码</div>';
+  await loadEntries();
+}

@@ -1,7 +1,7 @@
 """Web UI 端到端测试夹具——真实本地服务 + 隔离数据目录 + 无头浏览器。
 
 设计（诚实边界）：
-- **隔离**：`Path.home()` 重定向到临时目录（DataManager 默认数据目录在 ~/.secretbook）——
+- **隔离**：`Bridge(data_dir=临时目录)` 显式指定数据目录（不传则默认 ~/.secretbook 真实密码库）——
   绝不读写真实密码库。旧 selftest.py 直接用真实数据目录，曾把已知密码的自测账户
   注册进用户的 users.json（本夹具从结构上杜绝同类事故）
 - **剪贴板打桩**：pyperclip 换成内存 recorder——测试不读写系统剪贴板
@@ -14,7 +14,6 @@ from __future__ import annotations
 import sys
 import tempfile
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
@@ -30,6 +29,8 @@ except ImportError:   # 单元测试矩阵不装浏览器——整套 E2E 用例
 
 import webui.bridge as bridge_mod  # noqa: E402
 from webui.server import start_server  # noqa: E402
+
+AUTH_HEADER = 'X-SecretBook-Token'
 
 # 测试账户（仅存在于临时数据目录）
 ALICE = ('alice', 'Correct-Horse-2026!')
@@ -84,12 +85,14 @@ class WebUI:
 
     NAV = '.rail-item[data-nav="{}"]'
 
-    def __init__(self, page, base_url):
+    def __init__(self, page, base_url, token):
         self.page = page
         self.base_url = base_url
+        self.token = token
 
     def open(self):
-        self.page.goto(self.base_url + '/index.html')
+        # 入口地址带本次会话令牌（URL fragment）——与 main_web.py 打开窗口的方式一致
+        self.page.goto(self.base_url + '/index.html#token=' + self.token)
         expect(self.page.locator('#view-login')).to_be_visible()
 
     def login(self, username=ALICE[0], password=ALICE[1]):
@@ -115,16 +118,31 @@ class WebUI:
         return self.page.locator('#toast')
 
     def api(self, method, payload=None):
-        """页面内直接 fetch API（模拟绕过 UI 的调用），返回 (status, json)"""
+        """页面内直接 fetch API（模拟绕过 UI 的调用），返回 (status, json)。
+
+        令牌取自 sessionStorage——即 app.js 启动时从 URL fragment 存下的那一个。
+        """
         return self.page.evaluate(
             """async ([method, payload]) => {
                 const r = await fetch('/api/' + method, {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
+                    headers: {'Content-Type': 'application/json',
+                              'X-SecretBook-Token': sessionStorage.getItem('sb_token') || ''},
                     body: JSON.stringify(payload || {}),
                 });
                 return [r.status, await r.json().catch(() => ({}))];
             }""", [method, payload])
+
+    def fetch_raw(self, method, path, headers=None, body=None):
+        """不带令牌的裸请求（攻击者视角），返回 (status, json|text)"""
+        return self.page.evaluate(
+            """async ([method, path, headers, body]) => {
+                const r = await fetch(path, {method, headers: headers || {}, body});
+                const text = await r.text();
+                let json = null;
+                try { json = JSON.parse(text); } catch (e) { /* 非 JSON */ }
+                return [r.status, json === null ? text : json];
+            }""", [method, path, headers, body])
 
     def screenshot(self, name):
         """调试辅助：设 SB_E2E_SHOTS 目录即落盘截图"""
@@ -166,27 +184,44 @@ def _seed(bridge):
 
 
 @pytest.fixture
-def app(monkeypatch, browser):
-    """每个用例一套全新应用：独立数据目录 + 独立端口 + 独立浏览器上下文"""
-    tmp_home = tempfile.mkdtemp(prefix='sb-e2e-home-')
-    clipboard = FakeClipboard()
-    monkeypatch.setattr(bridge_mod, 'pyperclip', clipboard)
-    with patch('pathlib.Path.home', return_value=Path(tmp_home)):
-        bridge = bridge_mod.Bridge()
-        base_url, server = start_server(bridge)
-    try:
-        _seed(bridge)
+def make_app(monkeypatch, browser):
+    """工厂夹具：每调一次起一套全新应用（独立数据目录 + 独立端口 + 独立浏览器上下文）。
+
+    数据目录经 Bridge(data_dir=…) 显式指向临时目录——不靠重定向 Path.home()，
+    与 main_web.py --selftest 的隔离方式一致。
+    """
+    opened = []
+
+    def _make(selftest=False):
+        tmp_home = tempfile.mkdtemp(prefix='sb-e2e-home-')
+        clipboard = FakeClipboard()
+        monkeypatch.setattr(bridge_mod, 'pyperclip', clipboard)
+        bridge = bridge_mod.Bridge(str(Path(tmp_home) / 'vault'))
+        base_url, server = start_server(bridge, selftest=selftest)
         context = browser.new_context(viewport={'width': 1180, 'height': 740},
                                       accept_downloads=True)
         page = context.new_page()
-        yield _App(bridge, server, base_url, tmp_home, clipboard), WebUI(page, base_url)
-    finally:
+        opened.append((context, bridge, server))
+        app = _App(bridge, server, base_url, tmp_home, clipboard)
+        return app, WebUI(page, base_url, server.token)
+
+    yield _make
+
+    for context, bridge, server in opened:
         context.close()
         # 取消 30s 自动清空计时器——否则夹具卸载后它会对真实剪贴板 paste()
         if bridge._clear_timer:
             bridge._clear_timer.cancel()
         server.shutdown()
         server.server_close()
+
+
+@pytest.fixture
+def app(make_app):
+    """已预置 alice / bob / carol 三个账户的应用"""
+    a, ui = make_app()
+    _seed(a.bridge)
+    return a, ui
 
 
 @pytest.fixture
