@@ -5,7 +5,7 @@
 [![CI](https://github.com/kyrenbo/SecretBook/actions/workflows/ci.yml/badge.svg)](https://github.com/kyrenbo/SecretBook/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.9%2B-blue)
 ![License](https://img.shields.io/badge/License-Apache%202.0-green)
-[![Tests](https://img.shields.io/badge/tests-344%20unit%20%2B%2066%20E2E-brightgreen)](https://github.com/kyrenbo/SecretBook/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-362%20unit%20%2B%2085%20E2E-brightgreen)](https://github.com/kyrenbo/SecretBook/actions/workflows/ci.yml)
 
 **一个简单、安全、易用的本地密码管理工具**
 
@@ -87,6 +87,7 @@ python main_web.py --selftest   # 视觉验收：一次性临时数据目录 + �
 
 - 仅监听 `127.0.0.1` 随机端口；每次启动生成会话令牌，同机其他进程与浏览器里的其他网页都调不动它的 API（设计详见 [SECURITY.md](SECURITY.md)）
 - 功能与桌面版对齐：条目 / 安全总览 / 统计 / 安全日志 / 锁屏 / CSV 明文导出（三段式强警告）
+- 快捷键：`Ctrl+K` 快速搜索、`Ctrl+L` 锁屏、`Esc` 关闭弹窗；10 分钟无操作自动锁屏（与桌面版默认值一致）
 
 ### 打包为可执行文件
 
