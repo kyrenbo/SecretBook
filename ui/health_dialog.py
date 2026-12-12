@@ -1,6 +1,7 @@
 """密码健康报告对话框（只读展示扫描结果）"""
 
 from datetime import datetime
+from html import escape
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
@@ -14,8 +15,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ui.background import run_in_background
 from utils import design_tokens
 from utils.health_report import scan_password_health
+from utils.hibp import check_passwords_bulk
 from utils.i18n import t
 from utils.icon_manager import IconManager
 from utils.styles import StyleManager, ThemeManager
@@ -36,12 +39,13 @@ def _score_meta(score: int):
 
 
 class HealthReportDialog(QDialog):
-    """密码健康报告：总分卡片 + 弱密码清单 + 复用清单"""
+    """密码健康报告：总分卡片 + 弱密码清单 + 复用清单 + 泄露检查（后台）"""
 
     def __init__(self, passwords: list, parent=None):
         super().__init__(parent)
         self.passwords = passwords
         self.result = scan_password_health(passwords)
+        self._hibp_task = None      # 进行中的泄露检查任务号（None = 没在跑）
         self.setup_ui()
         self.apply_styles()
 
@@ -91,10 +95,9 @@ class HealthReportDialog(QDialog):
         content_layout.setContentsMargins(0, 0, 0, 0)
 
         # HIBP 泄露检查（懒加载：点击后联网查询，k-匿名只发 5 字符前缀）
-        self._hibp_row = None
-        pwned_btn = QPushButton(t('🔍 检查泄露库（HIBP k-匿名）'))
-        pwned_btn.clicked.connect(lambda: self._run_hibp_check(pwned_btn))
-        content_layout.addWidget(pwned_btn)
+        self._hibp_btn = QPushButton(t('🔍 检查泄露库（HIBP k-匿名）'))
+        self._hibp_btn.clicked.connect(self._start_hibp_check)
+        content_layout.addWidget(self._hibp_btn)
 
         if not self.result['weak'] and not self.result['reused'] and not self.result['stale']:
             empty = QLabel(t('🎉 太棒了！没有发现弱密码或复用问题。'))
@@ -107,7 +110,8 @@ class HealthReportDialog(QDialog):
                 content_layout.addWidget(self._section_header('⏳ 超龄密码（超过 90 天，建议更换）'))
                 for entry, age in self.result['stale']:
                     row = QLabel(
-                        f'<b>{entry.get("website", "")}</b> · {entry.get("username", "")}'
+                        f'<b>{escape(entry.get("website", ""))}</b> · '
+                        f'{escape(entry.get("username", ""))}'
                         f'<div style="color:{muted}; font-size:11px;">'
                         f'已使用 {age} 天——长期不换的密码泄露风险随时间累积</div>')
                     row.setWordWrap(True)
@@ -120,12 +124,14 @@ class HealthReportDialog(QDialog):
             if self.result['weak']:
                 content_layout.addWidget(self._section_header('⚠️ 弱密码（建议更换）'))
                 for entry, strength in self.result['weak']:
+                    suggestion = ('；' + '；'.join(strength['suggestions'][:1])
+                                  if strength['suggestions'] else '')
                     row = QLabel(
-                        f'<b>{entry.get("website", "")}</b> · {entry.get("username", "")}'
+                        f'<b>{escape(entry.get("website", ""))}</b> · '
+                        f'{escape(entry.get("username", ""))}'
                         f'<div style="color:{c(theme, "status.danger")}; font-size:11px;">'
                         f'强度：{strength["label"]}（熵约 {strength["entropy"]} bit）'
-                        f'{"；" + "；".join(strength["suggestions"][:1]) if strength["suggestions"] else ""}'
-                        f'</div>')
+                        f'{escape(suggestion)}</div>')
                     row.setWordWrap(True)
                     row.setStyleSheet(
                         f'background:{c(theme, "status.danger.soft")};'
@@ -137,7 +143,8 @@ class HealthReportDialog(QDialog):
                 content_layout.addWidget(self._section_header('🔁 复用密码（一处泄露，多处沦陷）'))
                 for group in self.result['reused']:
                     tag = ('🔴 跨站复用' if group['cross_site'] else '🟠 同站复用')
-                    sites = '、'.join({e.get('website', '') for e in group['entries']})
+                    sites = '、'.join({escape(e.get('website', ''))
+                                      for e in group['entries']})
                     row = QLabel(
                         f'{tag} · {len(group["entries"])} 条共用同一密码'
                         f'<div style="color:{muted}; font-size:11px;">涉及：{sites}</div>')
@@ -160,28 +167,70 @@ class HealthReportDialog(QDialog):
         btn_row.addWidget(close_btn)
         layout.addLayout(btn_row)
 
-    def _run_hibp_check(self, btn: QPushButton):
-        """批量泄露检查：完成后用结果行替换按钮（网络错误原位降级提示）"""
-        from utils.hibp import check_passwords_bulk
-        btn.setEnabled(False)
-        btn.setText(t('检查中…'))
-        try:
-            r = check_passwords_bulk(self.passwords)
-        except Exception as e:   # 网络不可得原位提示，不中断报告
-            btn.setText(f'检查失败：{e}')
+    # ---------- HIBP 泄露检查 ----------
+
+    def _start_hibp_check(self):
+        """泄露检查放后台线程。
+
+        此前同步跑在 GUI 线程：每个哈希前缀一次网络请求、实测约 1 秒——50 条密码就是
+        50 秒的「未响应」窗口。对话框在检查完成前被关掉也没关系：结果经长驻信号载体
+        回到主线程，接收方已销毁时连接自动断开。
+        """
+        if self._hibp_task is not None:
             return
-        if r.get('error'):
-            btn.setText(f'检查失败：{r["error"]}')
-            btn.setEnabled(True)
+        self._hibp_btn.setEnabled(False)
+        self._hibp_btn.setText(t('检查中…'))
+        self._hibp_task = run_in_background(
+            check_passwords_bulk, self.passwords,
+            on_done=self._on_hibp_done, on_progress=self._on_hibp_progress,
+            progress_kwarg='on_progress')
+
+    def _on_hibp_progress(self, task_id, progress):
+        if task_id != self._hibp_task:
+            return          # 载体上别的任务的结果
+        done, total = progress
+        self._hibp_btn.setText(t('检查中… {}/{}').format(done, total))
+
+    def _on_hibp_done(self, task_id, result):
+        if task_id != self._hibp_task:
             return
-        pwned = r['pwned']
-        self._hibp_row = QLabel(
-            f'<b>泄露检查完成：</b>检查 {r["checked"]} 条，'
-            f'发现 {len(pwned)} 条已知泄露' + ('（次数为全球出现次数）' if pwned else ''))
-        self._hibp_row.setWordWrap(True)
-        idx = self._content_layout.indexOf(btn)
-        self._content_layout.insertWidget(idx, self._hibp_row)
-        btn.deleteLater()
+        if isinstance(result, Exception):
+            self._hibp_fail(f'检查失败：{result}')
+            return
+        if result.get('error'):
+            self._hibp_fail(result['error'])   # 网络不可得：原位提示并允许重试
+            return
+
+        pwned = result['pwned']
+        theme = ThemeManager.current()
+        c = design_tokens.color
+        tone = 'status.danger' if pwned else 'status.success'
+        # 只报「发现 N 条」不可操作——把命中的站点和全球出现次数列出来
+        lines = ''.join(
+            f'<div style="color:{c(theme, tone)}; font-size:12px;">• '
+            f'{escape(p["website"])}：全球出现 {p["count"]:,} 次</div>'
+            for p in pwned)
+        row = QLabel(
+            f'<b>泄露检查完成：</b>检查 {result["checked"]} 条，'
+            f'发现 {len(pwned)} 条已知泄露'
+            + ('<div style="font-size:11px;">（次数为该密码在全球泄露事件中的出现次数）</div>'
+               if pwned else '')
+            + lines)
+        row.setWordWrap(True)
+        row.setStyleSheet(
+            f'background:{c(theme, tone + ".soft")};'
+            f' border:1px solid {c(theme, tone)};'
+            ' border-radius:6px; padding:8px;')
+        self._content_layout.insertWidget(self._content_layout.indexOf(self._hibp_btn), row)
+        self._hibp_btn.deleteLater()
+        self._hibp_btn = None
+        self._hibp_task = None
+
+    def _hibp_fail(self, message):
+        """失败原位提示并恢复按钮（此前异常路径按钮永久禁用，没法重试）"""
+        self._hibp_btn.setText(message)
+        self._hibp_btn.setEnabled(True)
+        self._hibp_task = None
 
     def _section_header(self, text: str) -> QLabel:
         header = QLabel(text)

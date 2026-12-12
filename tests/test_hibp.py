@@ -1,4 +1,7 @@
 """HIBP k-匿名泄露查询测试——fetcher 全部 mock 注入，零联网"""
+import threading
+import time
+
 from utils.hibp import check_password, check_passwords_bulk, fetch_range, sha1_hex
 
 
@@ -127,3 +130,77 @@ class TestBulkCheck:
             raise OSError('网络不可得')
         r = check_passwords_bulk([{'website': 'x', 'password': 'p'}], fetcher=boom)
         assert 'error' in r and r['pwned'] == []
+
+    def test_reports_pwned_site_and_count(self):
+        r = check_passwords_bulk(
+            [{'website': 'example.com', 'password': 'known-breached'}],
+            fetcher=lambda p: {sha1_hex('known-breached')[5:]: 7})
+        assert r['pwned'] == [{'website': 'example.com', 'count': 7}]
+        assert r['error'] is None
+
+
+class TestBulkConcurrency:
+    """并发请求与进度回调（串行时每个前缀约 1 秒——50 条密码要等 50 秒）"""
+
+    def test_requests_run_concurrently(self):
+        inflight, peak = [0], [0]
+        lock = threading.Lock()
+
+        def slow(_prefix):
+            with lock:
+                inflight[0] += 1
+                peak[0] = max(peak[0], inflight[0])
+            time.sleep(0.15)
+            with lock:
+                inflight[0] -= 1
+            return {}
+
+        passwords = [{'website': f'w{i}', 'password': f'pw-{i}'} for i in range(8)]
+        start = time.time()
+        r = check_passwords_bulk(passwords, fetcher=slow)
+        elapsed = time.time() - start
+        assert r['requests'] == 8 and r['error'] is None
+        assert peak[0] >= 2, f'请求没有并发（峰值 {peak[0]}）'
+        assert elapsed < 0.15 * 8, f'8 个请求耗时 {elapsed:.2f}s，像是在串行'
+
+    def test_concurrency_is_capped(self):
+        inflight, peak = [0], [0]
+        lock = threading.Lock()
+
+        def slow(_prefix):
+            with lock:
+                inflight[0] += 1
+                peak[0] = max(peak[0], inflight[0])
+            time.sleep(0.05)
+            with lock:
+                inflight[0] -= 1
+            return {}
+
+        passwords = [{'website': f'w{i}', 'password': f'pw-{i}'} for i in range(12)]
+        check_passwords_bulk(passwords, fetcher=slow, max_workers=3)
+        assert peak[0] <= 3, f'并发数超出上限（峰值 {peak[0]}）'
+
+    def test_progress_reports_each_prefix_once(self):
+        progress = []
+        passwords = [{'website': f'w{i}', 'password': f'pw-{i}'} for i in range(6)]
+        check_passwords_bulk(passwords, fetcher=lambda p: {}, on_progress=lambda *a: progress.append(a))
+        done = sorted(d for d, _total in progress)
+        assert done == [1, 2, 3, 4, 5, 6]
+        assert {total for _d, total in progress} == {6}
+
+    def test_no_new_requests_after_network_error(self):
+        calls = []
+
+        def flaky(prefix):
+            calls.append(prefix)
+            raise OSError('网络不可得')
+
+        passwords = [{'website': f'w{i}', 'password': f'pw-{i}'} for i in range(20)]
+        r = check_passwords_bulk(passwords, fetcher=flaky, max_workers=2)
+        assert r['error'] and r['pwned'] == []
+        # 出错后不再排队新请求：只可能有「已在途」的少量请求
+        assert len(calls) <= 4, f'出错后仍在继续发请求（{len(calls)} 次）'
+
+    def test_empty_vault(self):
+        r = check_passwords_bulk([])
+        assert r == {'checked': 0, 'pwned': [], 'requests': 0, 'error': None}
