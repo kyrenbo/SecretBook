@@ -35,7 +35,6 @@ class IconManager:
             for icon_file in icon_files:
                 icon_path = os.path.join(base_path, 'assets', icon_file)
                 if os.path.exists(icon_path):
-                    print(f"找到图标文件: {icon_path}")
                     return QIcon(icon_path)
 
             print(f"未找到图标文件，搜索路径: {os.path.join(base_path, 'assets')}")
@@ -57,7 +56,6 @@ class IconManager:
             icon = cls.get_app_icon()
             if not icon.isNull():
                 window.setWindowIcon(icon)
-                print("窗口图标设置成功")
             else:
                 print("图标为空，无法设置窗口图标")
         except Exception as e:
