@@ -76,6 +76,18 @@ pip install PySide6 cryptography
 python main.py
 ```
 
+### Web 版（可选）
+
+除桌面版外还有一个 Web 界面入口——本地服务 + Edge `--app` 独立窗口，与桌面版读写同一个加密库：
+
+```bash
+python main_web.py              # 需要 Microsoft Edge；未安装时打印入口地址，可用任意浏览器打开
+python main_web.py --selftest   # 视觉验收：一次性临时数据目录 + 演示账户，不触碰真实密码库
+```
+
+- 仅监听 `127.0.0.1` 随机端口；每次启动生成会话令牌，同机其他进程与浏览器里的其他网页都调不动它的 API（设计详见 [SECURITY.md](SECURITY.md)）
+- 功能与桌面版对齐：条目 / 安全总览 / 统计 / 安全日志 / 锁屏 / CSV 明文导出（三段式强警告）
+
 ### 打包为可执行文件
 
 ```bash
