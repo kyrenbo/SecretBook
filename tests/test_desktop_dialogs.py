@@ -5,6 +5,8 @@ CI 不装 PySide6——整套 skip；本地真验证。覆盖的都是桌面版�
 - 安全日志对话框的「清空日志」重跑 setup_ui()：对话框已有布局，Qt 拒绝再挂一个，
   内存清了界面不刷
 - 手动锁屏事件在日志里显示英文原名 lock_overlay
+- 写死尺寸的对话框装不下自己的内容（TestDialogLayouts）：全局主题生效后控件有了
+  最小高度与内边距，密码生成器的字符集选项被整段裁掉、添加密码表单的按钮压住备注框
 """
 import gc
 import os
@@ -17,6 +19,8 @@ import pytest
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 QtWidgets = pytest.importorskip('PySide6.QtWidgets', reason='桌面 UI 测试需要 PySide6')
+QtCore = pytest.importorskip('PySide6.QtCore', reason='桌面 UI 测试需要 PySide6')
+QtGui = pytest.importorskip('PySide6.QtGui', reason='桌面 UI 测试需要 PySide6')
 
 PASSWORDS = [
     {'id': 1, 'website': 'GitHub', 'username': 'a', 'password': 'Str0ng!Passw0rd#2026',
@@ -24,6 +28,8 @@ PASSWORDS = [
     {'id': 2, 'website': '微博', 'username': 'b', 'password': '123',
      'totp_secret': '', 'notes': '', 'updated_at': '2026-12-01', 'created_at': '2026-12-01'},
 ]
+# RFC 6238 附录 B 的样例向量（公开测试数据，不是真实密钥）
+TOTP_SECRET = 'JBSWY3DPEHPK3PXP'
 
 
 @pytest.fixture(scope='module')
@@ -44,6 +50,27 @@ def spin(app, predicate, timeout=5.0):
 
 def labels(dialog):
     return [lbl.text() for lbl in dialog.findChildren(QtWidgets.QLabel)]
+
+
+def settle(app, rounds=3):
+    """转事件循环直到布局与延迟删除都处理完"""
+    for _ in range(rounds):
+        app.processEvents()
+        app.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+
+
+@pytest.fixture
+def larger_font(app):
+    """把界面字体调大几号，模拟真实平台 / 高 DPI 下更大的控件尺寸。
+
+    离屏平台没有字体文件，文字度量偏小——写死尺寸的对话框在这里恰好装得下内容，
+    复现不出真实平台上被裁掉的样子。
+    """
+    original = app.font()
+    point_size = original.pointSizeF()
+    app.setFont(QtGui.QFont(original.family(), (point_size if point_size > 0 else 9) + 4))
+    yield
+    app.setFont(original)
 
 
 class TestHealthDialogHibp:
@@ -218,3 +245,174 @@ class TestSecurityLogDialog:
         texts = labels(self._dialog(log))
         assert any('&lt;b&gt;evil&lt;/b&gt;' in text for text in texts)
         assert not any('<b>evil</b>' in text for text in texts)
+
+
+class TestDialogLayouts:
+    """对话框在真实布局下的守口——把窗口真正排一遍再量。
+
+    全局主题生效后控件有了最小高度与内边距：写死尺寸的对话框装不下自己的内容，
+    宽度写死的按钮画不下自己的文字。截图上看着像坏了不算数，这里量的是几何。
+    """
+
+    def _show(self, app, widget):
+        widget.show()
+        settle(app)
+        return widget
+
+    def _assert_inside(self, dialog, widgets):
+        """每个控件都完整落在对话框范围内"""
+        outside = []
+        for widget in widgets:
+            if widget.isHidden():
+                continue
+            rect = QtCore.QRect(widget.mapTo(dialog, QtCore.QPoint(0, 0)), widget.size())
+            if not dialog.rect().contains(rect):
+                outside.append((type(widget).__name__, rect.getRect()))
+        assert not outside, f'控件超出对话框 {dialog.rect().getRect()}: {outside}'
+
+    def _assert_not_squeezed(self, widgets):
+        """控件没被布局压到小于自己的最小尺寸（空间不够时布局会硬挤）"""
+        squeezed = []
+        for widget in widgets:
+            need = widget.minimumSizeHint()
+            if widget.width() < need.width() or widget.height() < need.height():
+                squeezed.append((type(widget).__name__, (widget.width(), widget.height()),
+                                 (need.width(), need.height())))
+        assert not squeezed, f'控件被压得小于最小尺寸: {squeezed}'
+
+    def _assert_button_text_fits(self, dialog):
+        """按钮至少要有画出自己文字所需的宽度（次级按钮自带左右内边距）"""
+        squeezed = []
+        for button in dialog.findChildren(QtWidgets.QPushButton):
+            if button.isHidden() or not button.text():
+                continue
+            needed = button.minimumSizeHint().width()
+            if button.width() < needed:
+                squeezed.append((button.text(), button.width(), needed))
+        assert not squeezed, f'按钮窄得画不下自己的文字: {squeezed}'
+
+    def test_generator_shows_every_option(self, app, larger_font):
+        from ui.password_dialog import PasswordGeneratorDialog
+        dialog = self._show(app, PasswordGeneratorDialog())
+        options = dialog.findChildren(QtWidgets.QCheckBox)
+        assert len(options) == 5
+        self._assert_inside(dialog, [*options, dialog.history_combo, dialog.use_btn,
+                                     dialog.regenerate_btn, dialog.cancel_btn])
+        self._assert_not_squeezed(options)
+        # emoji 在部分字体下没有字形，是个空方块——图标按钮必须真带图标
+        assert not dialog.toggle_btn.icon().isNull()
+        assert not dialog.history_clear_btn.icon().isNull()
+        dialog.close()
+
+    @pytest.mark.parametrize('editing', [False, True], ids=['add', 'edit'])
+    def test_password_form_keeps_each_label_beside_its_field(self, app, editing):
+        """「两步验证密钥」的输入框曾被挪到表单末尾，标签孤零零留在原行"""
+        from ui.password_dialog import PasswordDialog
+        data = dict(PASSWORDS[0]) if editing else None
+        dialog = self._show(app, PasswordDialog(password_data=data))
+        grid = dialog._form
+        for field, caption in ((dialog.website_edit, '网站/应用'),
+                               (dialog.category_combo, '分类'),
+                               (dialog.username_edit, '账号'),
+                               (dialog.password_edit.parentWidget(), '密码'),   # 输入框 + 两个按钮
+                               (dialog.totp_edit, '两步验证密钥'),
+                               (dialog.url_edit, '网址'),
+                               (dialog.notes_edit, '备注')):
+            row, column, _, _ = grid.getItemPosition(grid.indexOf(field))
+            assert column == 1, caption
+            label_item = grid.itemAtPosition(row, 0)
+            assert label_item is not None, f'{caption} 这一行的标签列是空的'
+            assert caption in label_item.widget().text(), caption
+        dialog.close()
+
+    def test_password_dialog_grows_with_its_content(self, app, larger_font):
+        """对话框高度要跟随内容。写死的 460×640 在正常字体度量下就装不下表单：
+        底部按钮压在备注框上；字体再大一点，字段直接被挤出窗口"""
+        from ui.password_dialog import PasswordDialog
+        dialog = self._show(app, PasswordDialog(password_data=dict(PASSWORDS[0])))
+        fields = [dialog.website_edit, dialog.category_combo, dialog.username_edit,
+                  dialog.password_edit, dialog.totp_edit, dialog.url_edit,
+                  dialog.notes_edit, dialog.save_btn, dialog.cancel_btn]
+        self._assert_inside(dialog, [*fields, dialog.show_pwd_btn, dialog.gen_pwd_btn])
+        self._assert_not_squeezed(fields)
+        notes = QtCore.QRect(dialog.notes_edit.mapTo(dialog, QtCore.QPoint(0, 0)),
+                             dialog.notes_edit.size())
+        for button in (dialog.save_btn, dialog.cancel_btn):
+            box = QtCore.QRect(button.mapTo(dialog, QtCore.QPoint(0, 0)), button.size())
+            assert not notes.intersects(box), f'{button.text()} 压住了备注框'
+        self._assert_button_text_fits(dialog)
+        assert not dialog.show_pwd_btn.icon().isNull()
+        dialog.close()
+
+    def test_detail_dialog_buttons_show_their_text(self, app):
+        from ui.detail_dialog import EntryDetailDialog
+        dialog = self._show(app, EntryDetailDialog(dict(PASSWORDS[0])))
+        self._assert_button_text_fits(dialog)
+        toggle = next(b for b in dialog.findChildren(QtWidgets.QPushButton)
+                      if b.text() == '显示')
+        toggle.click()
+        assert toggle.text() == '隐藏'
+        assert any(text == PASSWORDS[0]['password'] for text in labels(dialog)), '显示后没有露出密码'
+        toggle.click()
+        assert toggle.text() == '显示'
+        assert not any(text == PASSWORDS[0]['password'] for text in labels(dialog))
+        dialog.close()
+
+    def test_detail_dialog_shows_a_short_entry_without_scrolling(self, app):
+        """验证码一行曾被挤到滚动区外——条目不长时不该需要滚动"""
+        from ui.detail_dialog import EntryDetailDialog
+        entry = dict(PASSWORDS[0], totp_secret=TOTP_SECRET)
+        dialog = self._show(app, EntryDetailDialog(entry))
+        assert dialog._scroll.verticalScrollBar().maximum() == 0
+        self._assert_inside(dialog, [dialog._totp_value,
+                                     *dialog.findChildren(QtWidgets.QPushButton)])
+        dialog.close()
+
+    def test_detail_dialog_never_outgrows_the_screen(self, app):
+        from ui.detail_dialog import EntryDetailDialog
+        entry = dict(PASSWORDS[0], notes='很长的备注。' * 300, totp_secret=TOTP_SECRET)
+        dialog = self._show(app, EntryDetailDialog(entry))
+        assert dialog.height() <= dialog.screen().availableGeometry().height() - 80
+        assert dialog._scroll.verticalScrollBar().maximum() > 0   # 放不下的交给滚动区
+        dialog.close()
+
+    def test_quick_search_rows_are_tall_enough(self, app):
+        """列表项不设尺寸提示时按一行文字的高度排，两行的结果被裁掉上半截"""
+        from ui.components.quick_search import QuickSearchDialog
+        dialog = QuickSearchDialog()
+        dialog.open_with(PASSWORDS)
+        settle(app)
+        assert dialog.results.count() == len(PASSWORDS)
+        for i in range(dialog.results.count()):
+            item = dialog.results.item(i)
+            row = dialog.results.itemWidget(item)
+            assert item.sizeHint().height() >= row.sizeHint().height()
+        dialog.close()
+
+    def test_dashboard_cards_do_not_frame_their_labels(self, app):
+        """卡片样式表不带选择器时，背景 / 描边 / 圆角会级联到卡内每个标签"""
+        from ui.components.health_dashboard import HealthDashboardWidget
+        from utils import design_tokens
+        from utils.styles import ThemeManager
+        surface = design_tokens.tokens(ThemeManager.current())['bg.surface']
+        captions = ('弱密码', '超龄（>90 天）', '已启用 2FA')
+        dashboard = HealthDashboardWidget()
+        dashboard.rebuild(PASSWORDS)
+        dashboard.resize(900, 600)
+        self._show(app, dashboard)
+
+        cards = [label.parentWidget() for label in dashboard.findChildren(QtWidgets.QLabel)
+                 if label.text() in captions]
+        assert len(cards) == 3
+        framed = []
+        for card in cards:
+            image = card.grab().toImage()
+            ratio = image.devicePixelRatio()
+            for label in card.findChildren(QtWidgets.QLabel):
+                top = label.mapTo(card, QtCore.QPoint(label.width() // 2, 0))
+                painted = image.pixelColor(round(top.x() * ratio),
+                                           round(top.y() * ratio)).name()
+                if painted != surface:
+                    framed.append((label.text(), painted))
+        assert not framed, f'卡片里的标签被套上了边框: {framed}'
+        dashboard.close()
