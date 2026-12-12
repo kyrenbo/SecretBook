@@ -89,9 +89,12 @@ class HealthDashboardWidget(QWidget):
         )
         for num, cap, color in cells:
             card = QWidget()
+            card.setObjectName('sbCard')
+            # 带选择器：不写选择器时背景、描边、圆角会级联到卡内每个标签，
+            # 数字和说明各自被套上一层圆角框
             card.setStyleSheet(
-                f"background:{pack['bg.surface']};"
-                f'border:1px solid {pack["border.subtle"]}; border-radius:12px;')
+                f"QWidget#sbCard {{ background:{pack['bg.surface']};"
+                f'border:1px solid {pack["border.subtle"]}; border-radius:12px; }}')
             cl = QVBoxLayout(card)
             cl.setContentsMargins(14, 10, 14, 10)
             n = QLabel(num)
@@ -148,8 +151,8 @@ class HealthDashboardWidget(QWidget):
 
     def _row(self, text: str, color: str, soft: str, tag: str, entry: dict) -> QWidget:
         w = QWidget()
-        w.setStyleSheet(
-            f'background:{soft}; border-radius:9px;')
+        w.setObjectName('sbAction')
+        w.setStyleSheet(f'QWidget#sbAction {{ background:{soft}; border-radius:9px; }}')
         h = QHBoxLayout(w)
         h.setContentsMargins(12, 7, 12, 7)
         tag_l = QLabel(tag)
