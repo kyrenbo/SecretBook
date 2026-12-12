@@ -1,15 +1,20 @@
-"""Web UI 桥——把现有逻辑层暴露给前端（pywebview js_api）。
+"""Web UI 桥——把现有逻辑层暴露给前端（本地 HTTP JSON API）。
 
 安全边界：
-- 窗口本地渲染，无任何网络服务；bridge 仅暴露白名单方法
-- 复制密码统一走 copy_password（pyperclip + 30s 自动清空防护）
+- bridge 仅暴露白名单方法（白名单见 server.API_WHITELIST）；HTTP 层统一经 call() 串行执行
+- 锁定 / 未登录时数据类 API 一律拒绝——前端遮罩只是视觉层，可被绕过，拒绝必须在服务端
+- 复制密码走 pyperclip + 30s 自动清空防护；可复制字段有白名单（否则 'totp_secret' 这类
+  键可绕过自动清空）
 - TOTP 实时码按需计算，不批量明文返回
+- 安全日志按账户隔离，且需登录才可读
 """
 from __future__ import annotations
 
 import threading
 import time
+from typing import ClassVar
 
+from utils import security_log as events
 from utils.clipboard_guard import ClipboardGuard
 from utils.data_manager import DataManager
 from utils.health_report import scan_password_health
@@ -27,42 +32,74 @@ class Bridge:
     """前端可调用的全部方法（返回 JSON 可序列化结构）"""
 
     MAX_UNLOCK_ATTEMPTS = 5   # 锁屏连续失败上限，达限升级强制注销（对齐桌面版）
+    CONFIRM_WORD = 'EXPORT'   # 与桌面版 csv_warning_dialog 一致（区分大小写）
+    # copy_field 可复制字段白名单（值为面向用户的字段名）。
+    # 此前 field 是任意键：传 'totp_secret' 就能把两步验证种子复制走，且不走自动清空
+    COPYABLE_FIELDS: ClassVar[dict[str, str]] = {
+        'username': '用户名', 'password': '密码', 'url': '网址', 'notes': '备注',
+    }
 
-    def __init__(self):
-        self.dm = DataManager()
+    def __init__(self, data_dir: str | None = None):
+        # data_dir=None → 真实密码库目录（~/.secretbook）。自测 / E2E 必须显式传隔离目录——
+        # 旧自测脚本没传，把已知密码的账户注册进了用户真实密码库
+        self.dm = DataManager(data_dir)
         self.seclog = SecurityLog()
         self.guard = ClipboardGuard()
         self._copied_secret: str | None = None
         self._clear_timer: threading.Timer | None = None
-        self.window = None   # main_web 注入（evaluate_js 用）
         self._logged_in_user: str | None = None
         self._locked = False              # 锁屏状态（真锁定：凭主密码解锁）
         self._unlock_failures = 0
         self._last_export: dict | None = None   # 最近一次明文导出（内存态，重启清零）
-        self.ui_ready = threading.Event()   # 前端 JS 初始化完成时设置
+        # DataManager 的 current_user / encryption_key 是实例级共享态：API 串行执行，
+        # 杜绝并发请求在换账户 / 解锁重派生密钥的瞬间读写交错
+        self._mu = threading.RLock()
+        self._notify: list[str] = []      # 待推送给前端的一次性提示（心跳响应捎带）
 
-    def ui_ready_ack(self):
-        """前端 app.js 初始化完成后调用（pywebviewready 兜底）"""
-        self.ui_ready.set()
-        return {'ok': True}
+    # ---------- 调度 / 提示 ----------
+
+    def call(self, name: str, **payload):
+        """HTTP 层统一入口：串行执行白名单方法（测试与自测直接调方法，不经此）"""
+        with self._mu:
+            return getattr(self, name)(**payload)
+
+    def _notify_push(self, message: str) -> None:
+        with self._mu:
+            self._notify.append(message)
+
+    def drain_notifications(self) -> list[str]:
+        """取出并清空待推送提示（心跳响应捎带；每条只送达一次）"""
+        with self._mu:
+            out, self._notify = self._notify, []
+            return out
+
+    def _log(self, event: str, detail: str = '', user: str | None = None) -> None:
+        """记安全日志并打账户标（登录失败的标 = 被尝试的用户名）"""
+        self.seclog.record(event, detail,
+                           user=self._logged_in_user if user is None else user)
 
     # ---------- 账户 ----------
 
     def login(self, username: str, password: str):
-        ok = self.dm.login_user(username.strip(), password)
-        if ok:
-            self._logged_in_user = username.strip()
-            self.seclog.record('login', f'登录 {self._logged_in_user}')
-            return {'ok': True, 'username': self._logged_in_user}
-        self.seclog.record('login_fail', f'登录失败 {username.strip()}')
+        if not isinstance(username, str) or not isinstance(password, str):
+            return {'ok': False, 'message': '用户名或主密码错误'}
+        name = username.strip()
+        if self.dm.login_user(name, password):
+            self._logged_in_user = name
+            self._log(events.EVENT_LOGIN_SUCCESS, f'登录 {name}')
+            return {'ok': True, 'username': name}
+        self._log(events.EVENT_LOGIN_FAILURE, f'登录失败 {name}', user=name)
         return {'ok': False, 'message': '用户名或主密码错误'}
 
     def logout(self):
         if self._logged_in_user:
-            self.seclog.record('logout', '退出登录')
+            self._log(events.EVENT_LOGOUT, f'用户注销：{self._logged_in_user}')
         self._logged_in_user = None
+        self.dm.current_user = None          # 解密密钥一并丢弃
+        self.dm.encryption_key = None
         self._locked = False
         self._unlock_failures = 0
+        self._copied_secret = None
         return {'ok': True}
 
     # ---------- 锁屏遮罩（真锁定：只能凭主密码解锁；Esc 不退出） ----------
@@ -72,7 +109,7 @@ class Bridge:
         self._require_login()
         self._locked = True
         self._unlock_failures = 0
-        self.seclog.record('lock', '锁屏（手动）')
+        self._log(events.EVENT_MANUAL_LOCK, '手动锁屏（遮罩）')
         return {'ok': True, 'locked': True, 'user': self._logged_in_user}
 
     def lock_status(self):
@@ -87,18 +124,18 @@ class Bridge:
         if ok:
             self._locked = False
             self._unlock_failures = 0
-            self.seclog.record('unlock', '锁屏解锁成功')
+            self._log(events.EVENT_MANUAL_LOCK, '遮罩解锁成功')
             return {'ok': True}
         self._unlock_failures += 1
         remaining = self.MAX_UNLOCK_ATTEMPTS - self._unlock_failures
         if remaining <= 0:
-            self.seclog.record('logout', '锁屏连续解锁失败达上限，强制注销')
+            self._log(events.EVENT_MANUAL_LOCK, '锁屏连续解锁失败达上限，强制注销')
             self._logged_in_user = None
             self._locked = False
             self._unlock_failures = 0
             return {'ok': False, 'locked_out': True,
                     'message': '连续失败达上限，已强制注销——请重新登录'}
-        self.seclog.record('lock_fail', f'锁屏解锁失败（剩 {remaining} 次）')
+        self._log(events.EVENT_MANUAL_LOCK, f'遮罩解锁失败（剩 {remaining} 次）')
         return {'ok': False, 'remaining': remaining,
                 'message': f'主密码错误，剩余尝试次数：{remaining}'}
 
@@ -144,8 +181,10 @@ class Bridge:
         return {'error': '条目不存在'}
 
     def copy_field(self, entry_id: int, field: str):
-        """复制用户名/密码；密码走 30s 自动清空防护"""
+        """复制白名单字段；密码走 30s 自动清空防护"""
         self._require_login()
+        if field not in self.COPYABLE_FIELDS:
+            return {'ok': False, 'message': '不支持复制该字段'}
         if pyperclip is None:
             return {'ok': False, 'message': '当前环境无剪贴板（headless），复制不可用'}
         for pwd in self.dm.get_user_passwords():
@@ -158,7 +197,7 @@ class Bridge:
                 value = pwd.get(field, '')
                 if value:
                     pyperclip.copy(value)
-                    return {'ok': True, 'message': f'{field} 已复制'}
+                    return {'ok': True, 'message': f'{self.COPYABLE_FIELDS[field]}已复制'}
                 return {'ok': False, 'message': '内容为空'}
         return {'ok': False, 'message': '条目不存在'}
 
@@ -206,42 +245,40 @@ class Bridge:
         self._require_login()
         ok = self.dm.delete_password(entry_id)
         if ok:
-            self.seclog.record('delete_entry', f'删除条目 id={entry_id}')
+            self._log(events.EVENT_DELETE_ENTRY, f'删除条目 id={entry_id}')
         return {'ok': ok, 'message': '已删除' if ok else '条目不存在'}
 
     # ---------- 健康扫描 ----------
 
     def health_scan(self):
         self._require_login()
-        r = scan_password_health(self.dm.get_user_passwords())
-        stale = []
+        passwords = self.dm.get_user_passwords()      # 解密一次复用（此前同一请求解密四遍）
+        r = scan_password_health(passwords)
         from utils.health_report import get_password_age_report
-        for entry, _r in get_password_age_report(self.dm.get_user_passwords()):
-            stale.append({'id': entry.get('id'), 'website': entry.get('website', ''),
-                          'username': entry.get('username', '')})
+        stale = [{'id': entry.get('id'), 'website': entry.get('website', ''),
+                  'username': entry.get('username', '')}
+                 for entry, _r in get_password_age_report(passwords)]
         weak = [{'id': e.get('id'), 'website': e.get('website', ''),
                  'score': res['score'] * 25} for e, res in r['weak']]
         return {
             'total': r['total'], 'health_score': r['health_score'],
             'weak_count': len(weak), 'weak': weak, 'stale': stale,
             'reused_count': len(r['reused']),
-            'totp_count': sum(1 for e in self.dm.get_user_passwords()
-                              if e.get('totp_secret')),
+            'totp_count': sum(1 for e in passwords if e.get('totp_secret')),
         }
 
     # ---------- CSV 明文导出（高风险：三段式确认的服务端终态） ----------
-
-    CONFIRM_WORD = 'EXPORT'   # 与桌面版 csv_warning_dialog 一致（区分大小写）
 
     def export_csv(self, confirm_word: str):
         """明文 CSV 导出：确认词校验 + build_csv（含公式注入防护）+ seclog 记录。
 
         三段式的前两段（风险告知/勾选确认）在前端对话框完成；本方法只认
-        确认词——与服务端校验同构，绕过前端直接 fetch 也过不了这关。
+        确认词——与服务端校验同构，绕过前端直接调 API 也过不了这关。
         """
         self._require_login()
         if confirm_word != self.CONFIRM_WORD:
-            self.seclog.record('login_fail', 'CSV 导出确认词错误')
+            # 是「导出被拒」不是「登录失败」——此前错记成 login_fail，污染失败登录统计
+            self._log(events.EVENT_EXPORT_DENIED, '确认词错误，明文导出被拒绝')
             return {'ok': False,
                     'message': f'确认词不匹配（区分大小写，需输入 {self.CONFIRM_WORD}）'}
         passwords = self.dm.get_user_passwords()
@@ -249,8 +286,7 @@ class Bridge:
             return {'ok': False, 'message': '密码库为空，无可导出内容'}
         from utils.csv_export import build_csv
         csv_text = build_csv(passwords)
-        self.seclog.record('csv_plaintext_export',
-                           f'导出 {len(passwords)} 条明文 CSV')
+        self._log(events.EVENT_CSV_PLAINTEXT, f'导出 {len(passwords)} 条明文 CSV')
         self._last_export = {'count': len(passwords),
                              'at': time.strftime('%Y-%m-%d %H:%M:%S')}
         return {'ok': True, 'csv': csv_text,
@@ -267,8 +303,46 @@ class Bridge:
     def vault_stats(self):
         """统计卡片：与桌面版 Ctrl+G 同口径（utils/vault_stats）"""
         self._require_login()
+        self._log(events.EVENT_STATS_VIEWED, '查看密码库统计')
         from utils.vault_stats import get_vault_stats
         return get_vault_stats(self.dm.get_user_passwords())
+
+    # ---------- 安全日志 ----------
+
+    def seclog_tail(self, n: int = 50):
+        """当前账户的安全事件（需登录；同一进程换账户后互不可见）"""
+        self._require_login()
+        items = self.seclog.entries_for(self._logged_in_user or '')
+        return {'items': [
+            {'time': e.ts.strftime('%m-%d %H:%M:%S'), 'event': e.event,
+             'label': events.EVENT_LABELS.get(e.event, e.event), 'detail': e.detail}
+            for e in items[:n]
+        ]}
+
+    # ---------- 自测种子（仅 --selftest 模式经 /api/demo_seed 调用） ----------
+
+    DEMO_USER = ('selftest', 'Str0ng!Pass')   # 公开的演示凭据——只存在于隔离数据目录
+
+    def seed_demo(self):
+        """视觉验收用：注册演示账户 + 样本数据并登录。调用方必须保证数据目录已隔离。"""
+        user, password = self.DEMO_USER
+        self.dm.register_user(user, password)      # 已存在时返回 False，无妨
+        if not self.dm.login_user(user, password):
+            return {'ok': False}
+        self._logged_in_user = user
+        for pwd in (
+            {'website': 'GitHub', 'username': 'kyrenbo', 'password': 'Str0ng!Pass1',
+             'url': 'https://github.com', 'category': '工作',
+             'totp_secret': 'JBSWY3DPEHPK3PXP', 'notes': '', 'strength_score': 92},
+            {'website': '微博', 'username': '@ren', 'password': 'weakpw',
+             'url': '', 'category': '社交', 'totp_secret': '',
+             'notes': '测试弱密码', 'strength_score': 30},
+            {'website': '招商银行', 'username': 'ren01', 'password': 'Bank#2026x',
+             'url': 'https://cmbchina.com', 'category': '金融', 'totp_secret': '',
+             'notes': '', 'strength_score': 85},
+        ):
+            self.dm.save_password(dict(pwd))
+        return {'ok': True}
 
     # ---------- 剪贴板防护 ----------
 
@@ -281,18 +355,13 @@ class Bridge:
         self._clear_timer.start()
 
     def _auto_clear(self):
-        current = pyperclip.paste()
-        if self._copied_secret and current == self._copied_secret:
-            pyperclip.copy('')
-            if self.window:
-                self.window.evaluate_js("window.notify('剪贴板中的密码已自动清除')")
-        self._copied_secret = None
-
-    # ---------- 安全日志 ----------
-
-    def seclog_tail(self, n: int = 50):
-        # LogEntry 是 dataclass（含 datetime）——pywebview JSON 序列化前手工转
-        return {'items': [
-            {'time': e.ts.strftime('%m-%d %H:%M:%S'), 'event': e.event, 'detail': e.detail}
-            for e in self.seclog.entries()[-n:]
-        ]}
+        try:
+            current = pyperclip.paste()
+            if self._copied_secret and current == self._copied_secret:
+                pyperclip.copy('')
+                # 经心跳响应捎带给前端（pywebview 时代的 window.evaluate_js 已随架构废弃）
+                self._notify_push('剪贴板中的密码已自动清除')
+        except Exception:  # noqa: S110 -- 剪贴板被其他进程占用等：本次不清，不能炸后台计时线程
+            pass
+        finally:
+            self._copied_secret = None

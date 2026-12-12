@@ -14,8 +14,10 @@ from webui.server import API_WHITELIST
 class FakeDataManager:
     """替换真 DataManager：免加密初始化，喂固定密码数据"""
 
-    def __init__(self):
+    def __init__(self, data_dir=None):   # 与真 DataManager 同签名（Bridge(data_dir=…)）
         self._logged = True   # bridge._require_login 用的是 bridge 自己的标志位
+        self.current_user = None
+        self.encryption_key = None
 
     def login_user(self, username, password):
         return password == 'master-pw'
