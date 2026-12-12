@@ -45,13 +45,14 @@ svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; st
   transition:border-color 150ms ease, box-shadow 150ms ease; }
 .in:hover { border-color:var(--text-dis); }
 .in:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
-.btn { border:none; border-radius:var(--radius); padding:9px 16px; font-size:13px;
+/* 次级按钮必须有描边：浅色主题下 --raised 与面板同为纯白，无边框即隐形（「编辑」曾整颗消失） */
+.btn { border:1px solid var(--bd-s); border-radius:var(--radius); padding:8px 15px; font-size:13px;
   font-weight:600; cursor:pointer; color:var(--text-pri); background:var(--raised);
   transition:background-color 150ms ease, border-color 150ms ease; }
-.btn:hover { border-color:var(--text-dis); }
-.btn.primary { background:var(--accent); color:var(--accent-on); }
-.btn.primary:hover { background:var(--accent-h); }
-.btn-block { display:block; width:100%; margin-top:22px; padding:10px; font-size:14px; }
+.btn:hover { border-color:var(--text-dis); background:var(--canvas); }
+.btn.primary { background:var(--accent); color:var(--accent-on); border-color:var(--accent); }
+.btn.primary:hover { background:var(--accent-h); border-color:var(--accent-h); }
+.btn-block { display:block; width:100%; margin-top:22px; padding:9px; font-size:14px; }
 .btn.ghost { background:transparent; border:1px solid var(--bd-s); }
 .btn.ghost:hover { background:var(--canvas); }
 .btn.danger { background:transparent; color:var(--danger); border:1px solid var(--danger); }
@@ -69,8 +70,13 @@ svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; st
   background:linear-gradient(135deg,var(--accent-h),var(--accent));
   color:var(--accent-on); font-size:14px; font-weight:800; line-height:30px; text-align:center; }
 .rail-brand .name { font-size:14px; font-weight:700; color:var(--text-pri); }
-.rail-search { padding:0 12px 10px; }
-.rail-search .in { padding:7px 11px; font-size:13px; }
+/* 侧栏搜索框：右侧快捷键角标（点击聚焦输入框） */
+.rail-search { position:relative; padding:0 12px; margin-bottom:10px; }
+.rail-search .in { padding:7px 58px 7px 11px; font-size:13px; }
+.kbd { margin-left:auto; flex:none; font-family:Consolas,monospace; font-size:10px;
+  color:var(--text-dis); background:var(--canvas); border:1px solid var(--bd-sub);
+  border-radius:4px; padding:1px 5px; line-height:14px; cursor:pointer; }
+.rail-search .kbd { position:absolute; right:20px; top:50%; transform:translateY(-50%); }
 .rail-nav { flex:1; overflow-y:auto; padding:0 8px; }
 .rail-cap { font-size:11px; font-weight:600; letter-spacing:.5px; text-transform:uppercase;
   color:var(--text-mut); padding:10px 10px 4px; }
@@ -80,8 +86,14 @@ svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; st
 .rail-item:hover { background:var(--canvas); color:var(--text-pri); }
 .rail-item.on { background:var(--accent-soft); color:var(--accent); font-weight:600; }
 .rail-item .cnt { margin-left:auto; font-size:11px; color:var(--text-mut); }
+.rail-item .cnt.attn { background:var(--danger-soft); color:var(--danger);
+  border-radius:9px; padding:0 7px; font-weight:600; }
+.rail-item .cnt:empty { display:none; }
+.rail-item:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+#logout-btn:hover { color:var(--danger); }
 .rail-foot { padding:10px 8px; border-top:1px solid var(--bd-sub); }
 .rail-foot .rail-item { margin-bottom:0; }
+.rail-item.on .kbd { background:var(--canvas); }
 
 /* 中：列表页 */
 .page { flex:1; display:flex; flex-direction:column; min-width:0; }
@@ -115,8 +127,10 @@ svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; st
 .pill.g { background:var(--accent-soft); color:var(--success); }
 .pill.o { background:var(--warn-soft); color:var(--warn); }
 .pill.r { background:var(--danger-soft); color:var(--danger); }
-.totp { font-family:Consolas,monospace; font-size:12.5px; color:var(--info);
-  letter-spacing:1.5px; font-variant-numeric:tabular-nums; }
+.entry-cat { font-size:11.5px; color:var(--text-dis); white-space:nowrap; }
+/* 2FA 徽标：此前用一串蓝点表示，看着像打码的密码 */
+.badge { font-size:10px; font-weight:700; letter-spacing:.4px; line-height:12px;
+  color:var(--info); border:1px solid var(--info); border-radius:4px; padding:1px 5px; }
 
 /* 详情（1Password 式：大标题 + 大写 label 字段组 + 悬停操作） */
 .empty-hint { color:var(--text-dis); font-size:13px; text-align:center; margin-top:80px; line-height:1.8; }
@@ -130,6 +144,18 @@ svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; st
 .d-field:hover { border-color:var(--bd-s); }
 .d-value { font-size:14px; word-break:break-all; }
 .d-value.mono { font-family:Consolas,monospace; font-size:16px; letter-spacing:2px; }
+/* 两步验证码：强调色描边卡片 + 等宽大号码 + 倒计时条（此前无样式，裸文本） */
+.d-totp { margin-top:14px; padding:12px 14px 12px; border:1px solid var(--accent);
+  border-radius:var(--radius); background:var(--accent-soft); }
+.d-totp .meta { display:flex; align-items:baseline; justify-content:space-between;
+  font-size:11px; font-weight:600; letter-spacing:.5px; text-transform:uppercase;
+  color:var(--text-mut); }
+.d-totp .code { font-family:Consolas,monospace; font-size:24px; letter-spacing:5px;
+  line-height:1.25; color:var(--text-pri); font-variant-numeric:tabular-nums; }
+.d-totp .bar { height:3px; margin-top:8px; border-radius:2px; background:var(--bd-sub);
+  overflow:hidden; }
+.d-totp .bar i { display:block; height:100%; width:100%; background:var(--accent);
+  transition:width 900ms linear; }
 .d-copy { font-size:12px; color:var(--accent); cursor:pointer; background:none; border:none; flex:none; }
 .d-copy:hover { text-decoration:underline; }
 .d-btns { display:flex; gap:8px; margin-top:20px; }

@@ -49,6 +49,8 @@ BOB_ENTRIES = [
     {'website': 'Bob-Private-Bank', 'username': 'bob', 'password': 'Bob-Secret-Pw-99',
      'url': '', 'category': '', 'totp_secret': '', 'notes': 'bob 的私密备注'},
 ]
+# carol：空密码库账户（空库引导 / 空态文案用例）
+CAROL = ('carol', 'Carol-Master-Pw-2026!')
 
 
 class FakeClipboard:
@@ -80,7 +82,7 @@ class FakeClipboard:
 class WebUI:
     """页面对象：选择器集中在此（布局重构只改这里，用例不动）"""
 
-    NAV = '.rail-btn[data-nav="{}"]'
+    NAV = '.rail-item[data-nav="{}"]'
 
     def __init__(self, page, base_url):
         self.page = page
@@ -155,7 +157,7 @@ class _App:
 def _seed(bridge):
     """走真实 DataManager 注册账户并落盘样本数据"""
     dm = bridge.dm
-    for (user, pw), entries in ((ALICE, ALICE_ENTRIES), (BOB, BOB_ENTRIES)):
+    for (user, pw), entries in ((ALICE, ALICE_ENTRIES), (BOB, BOB_ENTRIES), (CAROL, [])):
         dm.register_user(user, pw)
         assert dm.login_user(user, pw)
         for entry in entries:
