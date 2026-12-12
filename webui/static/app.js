@@ -78,16 +78,61 @@ function toast(msg) {
   t._h = setTimeout(() => t.classList.add('hidden'), 2400);
 }
 function switchPage(name) {
+  showPage(name);
+  if (name === 'health') renderHealth();
+  if (name === 'stats') renderStats();
+  if (name === 'entries') refreshExportBanner();
+  if (name === 'logs') renderLogs();
+}
+// 只切可见性，不触发任何数据加载（会话清理后回到条目页用）
+function showPage(name) {
   for (const p of ['entries', 'health', 'stats', 'logs']) {
     $('page-' + p).classList.toggle('hidden', p !== name);
   }
   document.querySelectorAll('.rail-item[data-nav]').forEach(b => {
     b.classList.toggle('on', b.dataset.nav === name);
   });
-  if (name === 'health') renderHealth();
-  if (name === 'stats') renderStats();
-  if (name === 'entries') refreshExportBanner();
-  if (name === 'logs') renderLogs();
+}
+
+/* ═══ 会话清理 ═══
+ * 退出 / 强制注销时必须把上一账户的一切从页面里抹掉。
+ * 此前只隐藏工作台、详情面板 DOM 原样保留——同一窗口换账户登录后，下一个用户
+ * 看得到上一个账户最后选中的条目（网站 / 用户名 / 网址 / 备注，点过「显示」
+ * 还有明文密码）；强制注销路径更是只隐藏了页面、侧栏和旧数据都还在。 */
+function resetSession() {
+  clearInterval(STATE.totpTimer);
+  STATE.items = [];
+  STATE.current = null;
+  STATE.currentId = null;
+  STATE.selectSeq++;
+  STATE.showPw = false;
+  STATE.filter = '';
+  $('search').value = '';
+  $('entry-list').innerHTML = '';
+  $('detail').innerHTML = '<div class="empty-hint">← 从列表选择一条密码</div>';
+  $('dash').innerHTML = '';
+  $('stats-cards').innerHTML = '';
+  $('stats-note').textContent = '';
+  $('logs').innerHTML = '';
+  $('status-count').textContent = '';
+  $('cnt-entries').textContent = '';
+  $('cnt-health').textContent = '';
+  $('export-banner').classList.add('hidden');
+  exportBannerDismissed = false;
+  closeForm();
+  closeCsvExport();
+  $('quick').classList.add('hidden');
+  hideLockOverlay();
+  showPage('entries');
+}
+
+function showLogin(message) {
+  resetSession();
+  $('view-main').classList.add('hidden');
+  $('view-login').classList.remove('hidden');
+  $('login-msg').textContent = message || '';
+  $('login-pass').value = '';
+  $('login-user').focus();
 }
 
 /* ═══ 登录 ═══ */
@@ -101,9 +146,13 @@ $('login-btn').onclick = async () => {
     return;
   }
   if (r.ok) {
+    $('login-msg').textContent = '';
     $('view-login').classList.add('hidden');
     $('view-main').classList.remove('hidden');
-    await loadEntries();
+    $('login-pass').value = '';   // 主密码不在登录表单里驻留
+    try {
+      await loadEntries();
+    } catch (err) { toast(err.message); }
   } else {
     $('login-msg').textContent = r.message;
   }
@@ -111,11 +160,11 @@ $('login-btn').onclick = async () => {
 $('login-pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('login-btn').click(); });
 
 $('logout-btn').onclick = async () => {
-  await api.logout();
-  $('view-main').classList.add('hidden');
-  $('view-login').classList.remove('hidden');
-  $('login-pass').value = '';
-  $('login-msg').textContent = '';
+  try {
+    await api.logout();
+  } catch (e) { /* 后端已断：本地会话照样要清 */ }
+  resetSession();
+  showLogin('');
 };
 
 /* ═══ 主题 ═══ */
@@ -268,7 +317,13 @@ function startTotpPoll(id) {
   clearInterval(STATE.totpTimer);
   STATE.totpTimer = setInterval(async () => {
     if (STATE.currentId !== id) return clearInterval(STATE.totpTimer);
-    const r = await api.totp_code(id);
+    let r;
+    try {
+      r = await api.totp_code(id);
+    } catch (e) {
+      // 锁定 / 注销 / 后端断开：停轮询（此前每秒一次 401，控制台刷屏）
+      return clearInterval(STATE.totpTimer);
+    }
     const el = $('totp-code');
     if (r && r.code && el) {
       el.textContent = r.code;
@@ -414,6 +469,12 @@ async function lockNow() {
 window.lockNow = lockNow;
 
 function showLockOverlay(user) {
+  // 锁定即收口明文：遮罩只是视觉层，DOM 里不该留着可见密码 / 表单里的密码
+  clearInterval(STATE.totpTimer);
+  if (STATE.showPw) { STATE.showPw = false; renderDetail(); }
+  closeForm();
+  closeCsvExport();
+  $('quick').classList.add('hidden');
   $('lock-user').textContent = user ? `当前用户：${user}` : '';
   $('lock-pass').value = '';
   $('lock-hint').textContent = '';
@@ -428,24 +489,24 @@ function hideLockOverlay() {
 async function tryUnlock() {
   const pwd = $('lock-pass').value;
   if (!pwd) return;
-  const r = await api.unlock_attempt(pwd);
-  if (r.ok) { hideLockOverlay(); toast('已解锁'); return; }
-  $('lock-hint').textContent = r.message || '解锁失败';
-  $('lock-pass').value = '';
-  $('lock-pass').focus();
-  if (r.locked_out) {   // 达上限强制注销 → 回登录页
-    hideLockOverlay();
-    switchToLogin('连续失败达上限，已强制注销——请重新登录');
+  let r;
+  try {
+    r = await api.unlock_attempt(pwd);
+  } catch (err) {
+    $('lock-hint').textContent = err.message;
+    return;
+  } finally {
+    $('lock-pass').value = '';   // 无论成败，输入的主密码立即从表单清掉
   }
-}
-
-function switchToLogin(message) {
-  hideLockOverlay();
-  switchPage('entries');
-  $('login-msg').textContent = message || '';
-  document.querySelectorAll('.page').forEach(el => el.classList.add('hidden'));
-  const loginView = document.querySelector('.login-view');
-  if (loginView) loginView.classList.remove('hidden');
+  if (r.ok) {
+    hideLockOverlay();
+    if (STATE.current && STATE.current.has_totp) startTotpPoll(STATE.currentId);
+    toast('已解锁');
+    return;
+  }
+  $('lock-hint').textContent = r.message || '解锁失败';
+  $('lock-pass').focus();
+  if (r.locked_out) showLogin('连续失败达上限，已强制注销——请重新登录');
 }
 
 $('lock-unlock-btn').onclick = tryUnlock;
@@ -526,10 +587,7 @@ async function quickCopy(id) {
 }
 window.notify = (msg) => toast(msg);
 
-/* ═══ 新增（R2 完整表单；当前占位） ═══ */
-$('add-btn').onclick = () => openForm('add');
-
-/* ═══ 新增/编辑/删除——真实表单（替代占位） ═══ */
+/* ═══ 新增/编辑/删除——真实表单 ═══ */
 const GEN_UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const GEN_LOWER = 'abcdefghijkmnopqrstuvwxyz';
 const GEN_DIGITS = '23456789';
@@ -588,6 +646,7 @@ function openForm(mode, entry) {
 
 function closeForm() {
   $('form-modal').classList.add('hidden');
+  $('f-password').value = '';   // 关闭即清：明文密码不在隐藏的表单里驻留
 }
 
 $('f-gen').onclick = () => {
@@ -646,8 +705,13 @@ window.api = {
   },
   delete_entry: async (id) => {
     if (!confirm('确定删除这条密码？删除后不可恢复。')) return;
-    const r = await api.delete_entry({ entry_id: id });
+    let r;
+    try {
+      r = await api.delete_entry({ entry_id: id });
+    } catch (err) { toast(err.message); return; }
     toast(r.message);
+    STATE.current = null;       // 明文密码随条目一起离开内存
+    STATE.showPw = false;
     STATE.currentId = null;
     $('detail').innerHTML = '<div class="empty-hint">← 从列表选择一条密码</div>';
     await loadEntries();
