@@ -1,5 +1,13 @@
 # 更新日志
 
+## [Unreleased]
+
+### 新增
+- **Web UI 端到端测试基建**：Playwright 真实浏览器用例 32 项（登录/列表/详情/复制防护/搜索/Ctrl+K/健康/统计/日志/锁屏状态机/CSV 三段式/表单三件套/主题/账户隔离）+ 独立 CI job（`webui-e2e` workflow，不拖慢单元测试矩阵）。夹具从结构上隔离：数据目录重定向到临时目录、剪贴板换内存 recorder——测试不碰真实密码库与系统剪贴板；未装 Playwright 的单元矩阵里整套 skip 而非报错。此前 Web 前端零测试覆盖
+
+### 变更
+- 移除失效的 `webui/selftest.py`（import 已弃用的 pywebview、调用不存在的 `serve_static`，且直接使用真实数据目录——会把已知密码的自测账户注册进用户密码库）与仅被它引用的 `webui/winshot.py`；清理误提交的 `webui/shots/`（107 个文件 8.8MB，含两份 Edge 浏览器缓存目录）与 `webui/webapp.log`，并加入 `.gitignore`
+
 ## [1.10.0] - 2026-12-12
 
 主题发布：「Web 对齐 × i18n × 安全检查」——四主题累积收口。
