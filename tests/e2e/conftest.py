@@ -80,7 +80,7 @@ class FakeClipboard:
 class WebUI:
     """页面对象：选择器集中在此（布局重构只改这里，用例不动）"""
 
-    NAV = '.rail-btn[data-nav="{}"]'
+    NAV = '.rail-item[data-nav="{}"]'
 
     def __init__(self, page, base_url):
         self.page = page

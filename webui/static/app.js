@@ -74,7 +74,7 @@ function switchPage(name) {
   for (const p of ['entries', 'health', 'stats', 'logs']) {
     $('page-' + p).classList.toggle('hidden', p !== name);
   }
-  document.querySelectorAll('.rail-btn[data-nav]').forEach(b => {
+  document.querySelectorAll('.rail-item[data-nav]').forEach(b => {
     b.classList.toggle('on', b.dataset.nav === name);
   });
   if (name === 'health') renderHealth();
@@ -112,12 +112,22 @@ $('logout-btn').onclick = async () => {
 };
 
 /* ═══ 主题 ═══ */
-$('theme-toggle').onclick = () => document.body.classList.toggle('light');
+function setTheme(light) {
+  document.body.classList.toggle('light', light);
+  $('theme-label').textContent = light ? '深色主题' : '浅色主题';
+}
+$('theme-toggle').onclick = () => setTheme(!document.body.classList.contains('light'));
 
 /* ═══ 导航 ═══ */
-document.querySelectorAll('.rail-btn[data-nav]').forEach(b => {
+document.querySelectorAll('.rail-item[data-nav]').forEach(b => {
   b.onclick = () => switchPage(b.dataset.nav);
 });
+// 侧栏项是 div[role=button]：补键盘激活（Enter/空格），否则 Tab 到了也按不动
+document.addEventListener('keydown', e => {
+  const el = e.target.closest && e.target.closest('.rail-item[role="button"]');
+  if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); }
+});
+$('search-kbd').onclick = () => $('search').focus();
 
 /* ═══ 条目列表 ═══ */
 async function loadEntries() {
@@ -125,6 +135,16 @@ async function loadEntries() {
   STATE.items = r.items;
   renderList();
   $('status-count').textContent = `${r.total} 条 · 平均强度 ${avg()}`;
+  $('cnt-entries').textContent = r.total || '';
+  refreshHealthBadge();
+}
+// 侧栏「安全总览」徽标：待处理数（弱密码 + 超龄）；为 0 时不显示
+async function refreshHealthBadge() {
+  try {
+    const r = await api.health_scan();
+    const n = (r.weak_count || 0) + (r.stale ? r.stale.length : 0);
+    $('cnt-health').textContent = n || '';
+  } catch (e) { /* 未登录/锁定：不显示徽标 */ }
 }
 function avg() {
   if (!STATE.items.length) return 0;
