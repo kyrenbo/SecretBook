@@ -11,3 +11,7 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Web UI 运行产物：截图目录与日志不进仓库（曾误提交 107 个文件含浏览器缓存）
+webui/shots/
+*.log
