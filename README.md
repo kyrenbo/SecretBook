@@ -5,7 +5,7 @@
 [![CI](https://github.com/kyrenbo/SecretBook/actions/workflows/ci.yml/badge.svg)](https://github.com/kyrenbo/SecretBook/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.9%2B-blue)
 ![License](https://img.shields.io/badge/License-Apache%202.0-green)
-[![Tests](https://img.shields.io/badge/tests-399%20unit%20%2B%2067%20E2E-brightgreen)](https://github.com/kyrenbo/SecretBook/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-344%20unit%20%2B%2066%20E2E-brightgreen)](https://github.com/kyrenbo/SecretBook/actions/workflows/ci.yml)
 
 **一个简单、安全、易用的本地密码管理工具**
 
