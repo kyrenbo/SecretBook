@@ -27,6 +27,7 @@ A simple, secure, and easy-to-use local password manager built with Python + PyS
 
 ## ✨ 功能特性
 
+- 🎲 **密码生成器** - 密码学安全随机源，长度 8–64 可调，勾选的字符集保底出现；生成即显强度评级
 - 🔐 **两步验证码（TOTP）** - 为条目绑定 Base32 密钥，详情页实时生成 6 位验证码带倒计时
 - 👁️ **防肩窥模式** - Ctrl+Shift+H 一键模糊全窗口 3 秒
 - 🧹 **剪贴板残留防护** - 复制密码记哈希（不存明文），启动检测残留 + 30 秒自动清空

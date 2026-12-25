@@ -45,25 +45,38 @@ def generate_password(length: int = 16,
         use_upper/use_lower/use_digits/use_symbols: 字符集开关
         exclude_ambiguous: 排除易混淆字符（0O1lI 等）
 
+    Returns:
+        长度恰为 length 的密码；**每个启用的字符集至少出现一位**——
+        勾了数字却整串无数字是生成器的失职（旧前端实现有此保底，
+        后端重写时丢了，见 tests/test_password_tools.py 的守口）
+
     Raises:
         ValueError: 参数不合法或所有字符集被关闭
     """
     if not isinstance(length, int) or not (8 <= length <= 128):
         raise ValueError('密码长度必须在 8-128 之间')
 
-    pool = ''
+    pools = []
     for enabled, name in ((use_lower, 'lower'), (use_upper, 'upper'),
                           (use_digits, 'digits'), (use_symbols, 'symbols')):
         if enabled:
             chars = CHARSETS[name]
             if exclude_ambiguous:
                 chars = ''.join(c for c in chars if c not in AMBIGUOUS)
-            pool += chars
+            if chars:
+                pools.append(chars)
 
-    if not pool:
+    if not pools:
         raise ValueError('至少需要启用一个字符集')
 
-    return ''.join(secrets.choice(pool) for _ in range(length))
+    # 每个启用的字符集保底一位，剩余位从全池采样；密码学安全洗牌，
+    # 避免保底字符固定在开头形成可识别模式
+    rng = secrets.SystemRandom()
+    chars_out = [secrets.choice(chars) for chars in pools]
+    pool = ''.join(pools)
+    chars_out += [secrets.choice(pool) for _ in range(length - len(pools))]
+    rng.shuffle(chars_out)
+    return ''.join(chars_out)
 
 
 def _has_sequence(text: str, min_len: int = 4) -> bool:

@@ -206,12 +206,19 @@ class TestPasswordToolsApi:
     """生成器 / 强度评估走后端：与桌面版、与列表里的强度分数是同一套实现"""
 
     def test_generated_password_has_requested_length_and_all_classes(self, bridge):
-        r = bridge.generate_password(24)
-        assert r['ok'] is True
-        pw = r['password']
-        assert len(pw) == 24
-        for pattern in (r'[A-Z]', r'[a-z]', r'[0-9]', r'[^A-Za-z0-9]'):
-            assert re.search(pattern, pw), f'缺一类字符: {pattern}'
+        """经 API 出口验证「勾选的字符集保底出现」契约。
+
+        这条断言曾是概率碰运气：后端纯池采样时缺数字概率约 6%，本地与 PR CI
+        连过两轮后，push 事件在 windows py3.11 上撞红（run 48956036777）——
+        红叉根因在实现缺保底而非断言苛刻，实现修后此断言才可靠成立。
+        """
+        for length in (8, 24):     # 8 = 下限：保底不挤占长度契约的最紧口径
+            r = bridge.generate_password(length)
+            assert r['ok'] is True
+            pw = r['password']
+            assert len(pw) == length
+            for pattern in (r'[A-Z]', r'[a-z]', r'[0-9]', r'[^A-Za-z0-9]'):
+                assert re.search(pattern, pw), f'缺一类字符: {pattern}'
 
     def test_two_generations_differ(self, bridge):
         first = bridge.generate_password()['password']
