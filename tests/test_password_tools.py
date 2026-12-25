@@ -1,4 +1,6 @@
 """password_tools 单元测试：密码生成（secrets 安全源）与强度评估"""
+import re
+
 from utils.password_tools import (
     STRENGTH_LEVELS,
     evaluate_strength,
@@ -52,6 +54,35 @@ class TestGeneratePassword:
         """同一参数多次生成互不相同（2^16 空间下碰撞概率可忽略）"""
         pwds = {generate_password(16) for _ in range(20)}
         assert len(pwds) == 20
+
+    def test_every_enabled_class_guaranteed(self):
+        """勾选的每个字符集保底至少一位（150 次逐串断言）
+
+        旧实现纯池采样：默认四类下缺数字的概率约 6%——CI windows py3.11
+        的那次红叉正是 bridge 断言四类齐全撞上了它。保底后此断言必然成立。
+        """
+        for _ in range(150):
+            pwd = generate_password()
+            assert re.search(r'[a-z]', pwd), f'缺小写: {pwd}'
+            assert re.search(r'[A-Z]', pwd), f'缺大写: {pwd}'
+            assert re.search(r'[0-9]', pwd), f'缺数字: {pwd}'
+            assert re.search(r'[^A-Za-z0-9]', pwd), f'缺符号: {pwd}'
+
+    def test_guarantee_honors_disabled_classes(self):
+        """只开两类 → 缺席的两类不出现，启用的两类保底在位"""
+        for _ in range(60):
+            pwd = generate_password(use_digits=False, use_symbols=False)
+            assert not re.search(r'[0-9!-]', pwd)
+            assert re.search(r'[a-z]', pwd) and re.search(r'[A-Z]', pwd)
+
+    def test_guarantee_at_minimum_length(self):
+        """最短长度 8 ≥ 启用类数 4：保底不挤占长度契约"""
+        for _ in range(30):
+            pwd = generate_password(8)
+            assert len(pwd) == 8
+            assert re.search(r'[a-z]', pwd) and re.search(r'[A-Z]', pwd)
+            assert re.search(r'[0-9]', pwd) and re.search(r'[^A-Za-z0-9]', pwd)
+
 
     def test_uses_secrets_not_random(self):
         """确保 import 的是 secrets（密码学安全源），不是 random"""
