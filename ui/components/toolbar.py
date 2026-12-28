@@ -1,6 +1,7 @@
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLineEdit, QPushButton, QWidget
 
+from utils.i18n import t
 from utils.styles import StyleManager
 
 
@@ -24,13 +25,13 @@ class ToolbarWidget(QWidget):
         layout.setSpacing(15)
 
         # 添加密码按钮
-        self.add_btn = QPushButton('➕ 添加')
+        self.add_btn = QPushButton(t('➕ 添加'))
         self.add_btn.clicked.connect(self.add_clicked.emit)
         layout.addWidget(self.add_btn)
 
         # 搜索框
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText('🔍 搜索网站、用户名或备注...')
+        self.search_edit.setPlaceholderText(t('🔍 搜索网站、用户名或备注...'))
         self.search_edit.textChanged.connect(self.search_changed.emit)
         layout.addWidget(self.search_edit)
 
@@ -39,12 +40,12 @@ class ToolbarWidget(QWidget):
         layout.addWidget(self.category_combo)
 
         # 清除筛选按钮
-        self.clear_filter_btn = QPushButton('🗑️ 重置')
+        self.clear_filter_btn = QPushButton(t('🗑️ 重置'))
         self.clear_filter_btn.clicked.connect(self.clear_all_filters)
         layout.addWidget(self.clear_filter_btn)
 
         # 刷新按钮
-        self.refresh_btn = QPushButton('🔄 刷新')
+        self.refresh_btn = QPushButton(t('🔄 刷新'))
         self.refresh_btn.clicked.connect(self.refresh_clicked.emit)
         layout.addWidget(self.refresh_btn)
 

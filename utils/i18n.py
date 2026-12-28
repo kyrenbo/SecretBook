@@ -78,6 +78,11 @@ LOCALES: dict[str, dict[str, str]] = {
             'Scoring: stale and 7-day counts use updated_at/created_at; '
             'average strength is 0-4 (same scale as strength evaluation).',
         '关闭': 'Close',
+        # 工具栏（分类名与「全部分类/未分类」哨兵来自用户数据与过滤逻辑，刻意不翻译）
+        '➕ 添加': '➕ Add',
+        '🔍 搜索网站、用户名或备注...': '🔍 Search sites, usernames or notes...',
+        '🗑️ 重置': '🗑️ Reset',
+        '🔄 刷新': '🔄 Refresh',
     },
 }
 
