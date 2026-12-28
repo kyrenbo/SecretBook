@@ -97,6 +97,14 @@ LOCALES: dict[str, dict[str, str]] = {
         '使用此密码': 'Use this password',
         '清空生成历史': 'Clear generated history',
         '提示': 'Notice',
+        # 密码编辑对话框
+        '添加密码': 'Add password',
+        '编辑密码': 'Edit password',
+        '添加新密码': 'Add a new password',
+        '生成': 'Generate',
+        '保存': 'Save',
+        '还原上一版本': 'Restore previous version',
+        '恢复本次编辑之前的密码内容': 'Restore the entry content from before this edit',
         # 详情对话框动作与提示
         '复制': 'Copy',
         '显示': 'Show',

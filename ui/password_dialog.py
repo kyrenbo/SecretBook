@@ -315,7 +315,7 @@ class PasswordDialog(QDialog):
     def setup_ui(self):
         # 设置窗口图标
         IconManager.set_window_icon(self)
-        self.setWindowTitle('添加密码' if not self.password_data else '编辑密码')
+        self.setWindowTitle(t('添加密码') if not self.password_data else t('编辑密码'))
         self.setModal(True)
 
         layout = QVBoxLayout(self)
@@ -326,7 +326,7 @@ class PasswordDialog(QDialog):
         layout.setSizeConstraint(QLayout.SetFixedSize)
 
         # 标题
-        title = QLabel('添加新密码' if not self.password_data else '编辑密码')
+        title = QLabel(t('添加新密码') if not self.password_data else t('编辑密码'))
         title.setAlignment(Qt.AlignCenter)
         title.setFont(QFont('Microsoft YaHei', 15, QFont.Bold))
         title.setStyleSheet(f"color: {_c('text.secondary')}; margin-bottom: 6px;")
@@ -372,7 +372,7 @@ class PasswordDialog(QDialog):
         self.show_pwd_btn.setAccessibleName('显示/隐藏密码')
         self.show_pwd_btn.clicked.connect(self.toggle_password_visibility)
 
-        self.gen_pwd_btn = QPushButton('生成')
+        self.gen_pwd_btn = QPushButton(t('生成'))
         self.gen_pwd_btn.setToolTip('打开密码生成器')
         self.gen_pwd_btn.clicked.connect(self.open_generator)
 
@@ -409,8 +409,8 @@ class PasswordDialog(QDialog):
         layout.addLayout(form)
 
         # 历史版本回滚按钮（编辑模式且有历史时显示，_setup_history_button 挂载）
-        self.revert_btn = QPushButton('还原上一版本')
-        self.revert_btn.setToolTip('恢复本次编辑之前的密码内容')
+        self.revert_btn = QPushButton(t('还原上一版本'))
+        self.revert_btn.setToolTip(t('恢复本次编辑之前的密码内容'))
         self.revert_btn.clicked.connect(self.revert_previous)
         self.revert_btn.setVisible(False)
         layout.addWidget(self.revert_btn)
@@ -419,10 +419,10 @@ class PasswordDialog(QDialog):
         button_layout = QHBoxLayout()
         button_layout.setSpacing(12)
 
-        self.save_btn = QPushButton('保存')
+        self.save_btn = QPushButton(t('保存'))
         self.save_btn.clicked.connect(self.validate_and_save)
 
-        self.cancel_btn = QPushButton('取消')
+        self.cancel_btn = QPushButton(t('取消'))
         self.cancel_btn.clicked.connect(self.reject)
 
         button_layout.addWidget(self.save_btn)
@@ -435,7 +435,7 @@ class PasswordDialog(QDialog):
                   required: bool = False):
         """一行表单：标签右对齐并与字段垂直居中；多行字段（备注）的标签对齐首行"""
         mark = f'<span style="color:{_c("status.danger")}">*</span>' if required else ''
-        label = QLabel(f'{mark}{text}')
+        label = QLabel(f'{mark}{t(text)}')
         label.setStyleSheet(f"color:{_c('text.secondary')}; font-size:13px;")
         tall = isinstance(field, QTextEdit)
         label.setAlignment((Qt.AlignTop if tall else Qt.AlignVCenter) | Qt.AlignRight)
