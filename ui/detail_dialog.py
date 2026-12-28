@@ -89,7 +89,7 @@ class EntryDetailDialog(QDialog):
         layout.addWidget(self.status_hint)
         btn_row = QHBoxLayout()
         btn_row.addStretch()
-        close_btn = QPushButton('关闭')
+        close_btn = QPushButton(_t('关闭'))
         close_btn.clicked.connect(self.accept)
         btn_row.addWidget(close_btn)
         layout.addLayout(btn_row)
@@ -124,7 +124,7 @@ class EntryDetailDialog(QDialog):
         self._totp_bar.setFixedWidth(70)
         row.addWidget(self._totp_bar)
 
-        copy_btn = QPushButton('复制')
+        copy_btn = QPushButton(_t('复制'))
         copy_btn.clicked.connect(lambda: self._copy('totp_code', self._totp_value.text()))
         row.addWidget(copy_btn)
 
@@ -187,15 +187,15 @@ class EntryDetailDialog(QDialog):
             def flip():
                 revealing = value_widget.text() == masked
                 value_widget.setText(value if revealing else masked)
-                toggle.setText('隐藏' if revealing else '显示')
+                toggle.setText(_t('隐藏') if revealing else _t('显示'))
 
-            toggle = QPushButton('显示')
-            toggle.setToolTip('显示/隐藏密码')
+            toggle = QPushButton(_t('显示'))
+            toggle.setToolTip(_t('显示/隐藏密码'))
             toggle.clicked.connect(flip)
             row.addWidget(toggle)
 
-        copy_btn = QPushButton('复制')
-        copy_btn.setToolTip(f'复制{label}')
+        copy_btn = QPushButton(_t('复制'))
+        copy_btn.setToolTip(f'{_t("复制")}{_t(label)}')
         copy_btn.clicked.connect(lambda: self._copy(key, value))
         row.addWidget(copy_btn)
 
@@ -219,7 +219,7 @@ class EntryDetailDialog(QDialog):
             return
         QApplication.clipboard().setText(value)
         label_map = dict(_FIELDS)
-        self.status_hint.setText(f'已复制：{label_map.get(key, key)}')
+        self.status_hint.setText(f'{_t("已复制：")}{_t(label_map.get(key, key))}')
 
     def apply_styles(self):
         self.setStyleSheet(StyleManager.get_dialog_style())

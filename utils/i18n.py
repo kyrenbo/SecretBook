@@ -83,6 +83,12 @@ LOCALES: dict[str, dict[str, str]] = {
         '🔍 搜索网站、用户名或备注...': '🔍 Search sites, usernames or notes...',
         '🗑️ 重置': '🗑️ Reset',
         '🔄 刷新': '🔄 Refresh',
+        # 详情对话框动作与提示
+        '复制': 'Copy',
+        '显示': 'Show',
+        '隐藏': 'Hide',
+        '显示/隐藏密码': 'Show / hide password',
+        '已复制：': 'Copied: ',
     },
 }
 
