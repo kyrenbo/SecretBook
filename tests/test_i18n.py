@@ -144,6 +144,32 @@ class TestRound3Coverage:
                 assert key[:12] in src, f'{fname} 源码已不含文案: {key}（改了要同步 en 表）'
 
 
+class TestRound4Coverage:
+    """第四轮埋点守口：统计对话框 / 工具栏 / 详情对话框动作域 key 全登记"""
+
+    STATS_KEYS: ClassVar[list[str]] = ['总条数', '平均强度分', '强密码', '弱密码',
+                     '超龄（>90天）', '近7天更新',
+                     '口径说明：超龄与近 7 天基于 updated_at/created_at；平均强度分为 0-4（与强度评估一致）。',
+                     '关闭']
+    TOOLBAR_KEYS: ClassVar[list[str]] = ['➕ 添加', '🔍 搜索网站、用户名或备注...', '🗑️ 重置', '🔄 刷新']
+    DETAIL_ACTION_KEYS: ClassVar[list[str]] = ['复制', '显示', '隐藏', '显示/隐藏密码', '已复制：']
+
+    def test_new_domains_registered_in_en(self):
+        missing = [k for k in (*self.STATS_KEYS, *self.TOOLBAR_KEYS, *self.DETAIL_ACTION_KEYS)
+                   if k not in LOCALES['en']]
+        assert not missing, f'en 表缺第四轮 key: {missing}'
+
+    def test_new_domain_sources_match(self):
+        """三个文件源码里的文案 key 必须与 en 表一致（防改文案漏改表）"""
+        ui_dir = Path(__file__).resolve().parent.parent / 'ui'
+        for rel, keys in (('stats_dialog.py', self.STATS_KEYS),
+                          ('components/toolbar.py', self.TOOLBAR_KEYS),
+                          ('detail_dialog.py', self.DETAIL_ACTION_KEYS)):
+            src = (ui_dir / rel).read_text(encoding='utf-8')
+            for key in keys:
+                assert key[:12] in src, f'{rel} 源码已不含文案: {key}（改了要同步 en 表）'
+
+
 class TestSettingsPersistence:
     """语言切换的 QSettings 持久化（登录页下拉与设置菜单共用 key）"""
 
