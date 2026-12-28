@@ -117,6 +117,8 @@ LOCALES: dict[str, dict[str, str]] = {
         '当前密码强度': 'Current password strength',
         '仍然要保存这个密码吗？': 'Save this password anyway?',
         '输入验证': 'Input validation',
+        '请至少勾选一个字符集': 'Select at least one character set',
+        '两步验证密钥': 'TOTP secret',
         # 详情对话框动作与提示
         '复制': 'Copy',
         '显示': 'Show',
