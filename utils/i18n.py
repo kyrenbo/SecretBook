@@ -67,6 +67,17 @@ LOCALES: dict[str, dict[str, str]] = {
         '继续': 'Continue',
         # 主窗口标题
         '密码本': 'PasswordBook',
+        # 统计对话框
+        '总条数': 'Total entries',
+        '平均强度分': 'Avg. strength',
+        '强密码': 'Strong',
+        '弱密码': 'Weak',
+        '超龄（>90天）': 'Stale (>90d)',
+        '近7天更新': 'Updated in 7d',
+        '口径说明：超龄与近 7 天基于 updated_at/created_at；平均强度分为 0-4（与强度评估一致）。':
+            'Scoring: stale and 7-day counts use updated_at/created_at; '
+            'average strength is 0-4 (same scale as strength evaluation).',
+        '关闭': 'Close',
     },
 }
 

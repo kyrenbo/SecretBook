@@ -83,19 +83,19 @@ class StatsDialog(QDialog):
                              else 'status.danger'))
 
         cards = [
-            ('总条数', str(self.stats['total']), 'text.secondary'),
-            ('平均强度分', score_text, score_token),
-            ('强密码', str(self.stats['strong_count']), 'status.success'),
-            ('弱密码', str(self.stats['weak_count']), 'status.danger'),
-            ('超龄（>90天）', str(self.stats['stale_count']), 'status.warning'),
-            ('近7天更新', str(self.stats['recent_count']), 'status.info'),
+            (t('总条数'), str(self.stats['total']), 'text.secondary'),
+            (t('平均强度分'), score_text, score_token),
+            (t('强密码'), str(self.stats['strong_count']), 'status.success'),
+            (t('弱密码'), str(self.stats['weak_count']), 'status.danger'),
+            (t('超龄（>90天）'), str(self.stats['stale_count']), 'status.warning'),
+            (t('近7天更新'), str(self.stats['recent_count']), 'status.info'),
         ]
         for i, (label, value, token_key) in enumerate(cards):
             grid.addWidget(_card(label, value, token_key), i // 3, i % 3)
         layout.addLayout(grid)
 
-        hint = QLabel('口径说明：超龄与近 7 天基于 updated_at/created_at；'
-                      '平均强度分为 0-4（与强度评估一致）。')
+        hint = QLabel(t('口径说明：超龄与近 7 天基于 updated_at/created_at；'
+                        '平均强度分为 0-4（与强度评估一致）。'))
         hint.setWordWrap(True)
         hint.setStyleSheet(f"color: {c(theme, 'text.muted')}; font-size: 11px;")
         layout.addWidget(hint)
@@ -103,7 +103,7 @@ class StatsDialog(QDialog):
         layout.addStretch()
         btn_row = QHBoxLayout()
         btn_row.addStretch()
-        close_btn = QPushButton('关闭')
+        close_btn = QPushButton(t('关闭'))
         close_btn.clicked.connect(self.accept)
         btn_row.addWidget(close_btn)
         layout.addLayout(btn_row)
@@ -111,5 +111,5 @@ class StatsDialog(QDialog):
     def apply_styles(self):
         self.setStyleSheet(StyleManager.get_dialog_style())
         for child in self.findChildren(QPushButton):
-            if child.text() == '关闭':
+            if child.text() == t('关闭'):
                 child.setStyleSheet(StyleManager.get_secondary_button_style())
