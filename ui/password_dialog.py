@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from ui.icons import to_icon
 from utils import design_tokens
+from utils.i18n import t
 from utils.icon_manager import IconManager
 from utils.password_tools import GeneratorHistory, evaluate_strength, generate_password
 from utils.styles import StyleManager, ThemeManager
@@ -103,7 +104,7 @@ class PasswordGeneratorDialog(QDialog):
 
     def setup_ui(self):
         IconManager.set_window_icon(self)
-        self.setWindowTitle('生成密码')
+        self.setWindowTitle(t('生成密码'))
         self.setModal(True)
 
         layout = QVBoxLayout(self)
@@ -113,7 +114,7 @@ class PasswordGeneratorDialog(QDialog):
         # 五个字符集选项被整段裁掉
         layout.setSizeConstraint(QLayout.SetFixedSize)
 
-        title = QLabel('🔐 生成强密码')
+        title = QLabel(t('🔐 生成强密码'))
         title.setAlignment(Qt.AlignCenter)
         title.setFont(QFont('Microsoft YaHei', 14, QFont.Bold))
         title.setStyleSheet(
@@ -130,19 +131,19 @@ class PasswordGeneratorDialog(QDialog):
         # 图标按钮（emoji 在部分字体下是无字形空方块；项目图标规范也要求用 SDS 单色图标）
         self.toggle_btn = QPushButton()
         self.toggle_btn.setIconSize(QSize(18, 18))
-        self.toggle_btn.setToolTip('显示/隐藏')
-        self.toggle_btn.setAccessibleName('显示/隐藏')
+        self.toggle_btn.setToolTip(t('显示/隐藏'))
+        self.toggle_btn.setAccessibleName(t('显示/隐藏'))
         self.toggle_btn.clicked.connect(self.toggle_preview)
         preview_row.addWidget(self.toggle_btn)
 
-        self.copy_btn = QPushButton('复制')
+        self.copy_btn = QPushButton(t('复制'))
         self.copy_btn.clicked.connect(self.copy_preview)
         preview_row.addWidget(self.copy_btn)
         layout.addLayout(preview_row)
 
         # 长度
         length_row = QHBoxLayout()
-        length_row.addWidget(QLabel('长度'))
+        length_row.addWidget(QLabel(t('长度')))
         self.length_slider = QSlider(Qt.Horizontal)
         self.length_slider.setRange(8, 64)
         self.length_slider.setValue(16)
@@ -155,15 +156,15 @@ class PasswordGeneratorDialog(QDialog):
 
         # 字符集
         charset_grid = QGridLayout()
-        self.upper_cb = QCheckBox('大写 A-Z')
+        self.upper_cb = QCheckBox(t('大写 A-Z'))
         self.upper_cb.setChecked(True)
-        self.lower_cb = QCheckBox('小写 a-z')
+        self.lower_cb = QCheckBox(t('小写 a-z'))
         self.lower_cb.setChecked(True)
-        self.digits_cb = QCheckBox('数字 0-9')
+        self.digits_cb = QCheckBox(t('数字 0-9'))
         self.digits_cb.setChecked(True)
-        self.symbols_cb = QCheckBox('符号 !@#')
+        self.symbols_cb = QCheckBox(t('符号 !@#'))
         self.symbols_cb.setChecked(True)
-        self.no_ambiguous_cb = QCheckBox('排除易混淆字符 (0O1lI)')
+        self.no_ambiguous_cb = QCheckBox(t('排除易混淆字符 (0O1lI)'))
         self.no_ambiguous_cb.setChecked(True)
         charset_grid.addWidget(self.upper_cb, 0, 0)
         charset_grid.addWidget(self.lower_cb, 0, 1)
@@ -178,26 +179,26 @@ class PasswordGeneratorDialog(QDialog):
 
         # 生成历史回选（掩码显示防旁窥；仅会话内存不落盘）
         history_row = QHBoxLayout()
-        history_row.addWidget(QLabel('本次生成历史'))
+        history_row.addWidget(QLabel(t('本次生成历史')))
         self.history_combo = QComboBox()
-        self.history_combo.addItem('（空）', None)
+        self.history_combo.addItem(t('（空）'), None)
         self.history_combo.currentIndexChanged.connect(self._restore_from_history)
         history_row.addWidget(self.history_combo, stretch=1)
         self.history_clear_btn = QPushButton()
         self.history_clear_btn.setIconSize(QSize(18, 18))
-        self.history_clear_btn.setToolTip('清空生成历史')
-        self.history_clear_btn.setAccessibleName('清空生成历史')
+        self.history_clear_btn.setToolTip(t('清空生成历史'))
+        self.history_clear_btn.setAccessibleName(t('清空生成历史'))
         self.history_clear_btn.clicked.connect(self._clear_history)
         history_row.addWidget(self.history_clear_btn)
         layout.addLayout(history_row)
 
         # 按钮
         btn_row = QHBoxLayout()
-        self.regenerate_btn = QPushButton('换一个')
+        self.regenerate_btn = QPushButton(t('换一个'))
         self.regenerate_btn.clicked.connect(self.new_candidate)
-        self.use_btn = QPushButton('使用此密码')
+        self.use_btn = QPushButton(t('使用此密码'))
         self.use_btn.clicked.connect(self.accept_generated)
-        self.cancel_btn = QPushButton('取消')
+        self.cancel_btn = QPushButton(t('取消'))
         self.cancel_btn.clicked.connect(self.reject)
         btn_row.addWidget(self.regenerate_btn)
         btn_row.addWidget(self.use_btn)
@@ -220,7 +221,7 @@ class PasswordGeneratorDialog(QDialog):
             self.preview_edit.setText(generate_password(**self._options()))
         except ValueError:
             # 所有字符集被取消勾选：置空提示，等待用户勾选
-            self.preview_edit.setPlaceholderText('请至少勾选一个字符集')
+            self.preview_edit.setPlaceholderText(t('请至少勾选一个字符集'))
             self.preview_edit.clear()
 
     def new_candidate(self):
@@ -276,7 +277,7 @@ class PasswordGeneratorDialog(QDialog):
 
     def accept_generated(self):
         if not self.preview_edit.text():
-            QMessageBox.warning(self, '提示', '请至少勾选一个字符集')
+            QMessageBox.warning(self, t('提示'), t('请至少勾选一个字符集'))
             return
         self.password_generated.emit(self.preview_edit.text())
         self.history.clear()   # 密码已采用：其余候选属敏感残留，立即清空
