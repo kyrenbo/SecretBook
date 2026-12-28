@@ -170,6 +170,30 @@ class TestRound4Coverage:
                 assert key[:12] in src, f'{rel} 源码已不含文案: {key}（改了要同步 en 表）'
 
 
+class TestRound5Coverage:
+    """第五轮埋点守口：密码编辑与生成器对话框域 key 全登记"""
+
+    GENERATOR_KEYS: ClassVar[list[str]] = ['生成密码', '🔐 生成强密码', '长度', '大写 A-Z', '小写 a-z',
+                     '数字 0-9', '符号 !@#', '排除易混淆字符 (0O1lI)', '本次生成历史',
+                     '换一个', '使用此密码', '清空生成历史', '提示', '请至少勾选一个字符集']
+    FORM_KEYS: ClassVar[list[str]] = ['添加密码', '编辑密码', '添加新密码', '生成', '保存',
+                    '还原上一版本', '恢复本次编辑之前的密码内容', '两步验证密钥']
+    MESSAGE_KEYS: ClassVar[list[str]] = ['还原确认', '将恢复到上一版本的内容，当前输入会被丢弃。继续？',
+                   '还原成功', '还原失败', '请输入网站/应用名称', '请输入用户名', '请输入密码',
+                   '弱密码提醒', '当前密码强度', '仍然要保存这个密码吗？', '输入验证']
+
+    def test_round5_keys_registered_in_en(self):
+        missing = [k for k in (*self.GENERATOR_KEYS, *self.FORM_KEYS, *self.MESSAGE_KEYS)
+                   if k not in LOCALES['en']]
+        assert not missing, f'en 表缺第五轮 key: {missing}'
+
+    def test_round5_sources_match(self):
+        ui_dir = Path(__file__).resolve().parent.parent / 'ui'
+        src = (ui_dir / 'password_dialog.py').read_text(encoding='utf-8')
+        for key in (*self.GENERATOR_KEYS, *self.FORM_KEYS, *self.MESSAGE_KEYS):
+            assert key[:12] in src, f'password_dialog.py 源码已不含文案: {key}（改了要同步 en 表）'
+
+
 class TestSettingsPersistence:
     """语言切换的 QSettings 持久化（登录页下拉与设置菜单共用 key）"""
 
