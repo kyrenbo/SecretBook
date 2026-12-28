@@ -105,6 +105,18 @@ LOCALES: dict[str, dict[str, str]] = {
         '保存': 'Save',
         '还原上一版本': 'Restore previous version',
         '恢复本次编辑之前的密码内容': 'Restore the entry content from before this edit',
+        '还原确认': 'Restore confirmation',
+        '将恢复到上一版本的内容，当前输入会被丢弃。继续？':
+            'The previous version will be restored and your current input discarded. Continue?',
+        '还原成功': 'Restored',
+        '还原失败': 'Restore failed',
+        '请输入网站/应用名称': 'Enter a site / app name',
+        '请输入用户名': 'Enter a username',
+        '请输入密码': 'Enter a password',
+        '弱密码提醒': 'Weak password warning',
+        '当前密码强度': 'Current password strength',
+        '仍然要保存这个密码吗？': 'Save this password anyway?',
+        '输入验证': 'Input validation',
         # 详情对话框动作与提示
         '复制': 'Copy',
         '显示': 'Show',

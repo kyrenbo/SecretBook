@@ -530,10 +530,10 @@ class PasswordDialog(QDialog):
         result = evaluate_strength(password)
         if result['score'] <= 1:
             reply = QMessageBox.question(
-                self, '弱密码提醒',
-                f'当前密码强度：{result["label"]}\n'
+                self, t('弱密码提醒'),
+                f'{t("当前密码强度")}：{result["label"]}\n'
                 f'{("；".join(result["suggestions"])[:80])}\n\n'
-                f'仍然要保存这个密码吗？',
+                f'{t("仍然要保存这个密码吗？")}',
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
             if reply != QMessageBox.Yes:
                 return
@@ -546,7 +546,7 @@ class PasswordDialog(QDialog):
         msg_box = QMessageBox(self)
         msg_box.setStyleSheet(StyleManager.get_msg_box_style())
         msg_box.setIcon(QMessageBox.Warning)
-        msg_box.setWindowTitle('输入验证')
+        msg_box.setWindowTitle(t('输入验证'))
         msg_box.setText(message)
         msg_box.exec()
 
