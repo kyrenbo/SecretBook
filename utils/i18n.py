@@ -57,6 +57,9 @@ LOCALES: dict[str, dict[str, str]] = {
             'Timeline of sensitive operations in this session only '
             '(in memory, cleared on restart).',
         '本次运行暂无安全事件记录。': 'No security events recorded this session.',
+        '🔍 检查泄露库（HIBP k-匿名）': '🔍 Check breach database (HIBP k-anonymity)',
+        '检查中…': 'Checking…',
+        '检查中… {}/{}': 'Checking… {}/{}',
         # CSV 导出三段式
         '⚠️ 这将导出完全明文的密码': '⚠️ This will export all passwords in plaintext',
         '请确认你了解以下风险': 'Please confirm you understand the risks',
@@ -119,6 +122,8 @@ LOCALES: dict[str, dict[str, str]] = {
         '输入验证': 'Input validation',
         '请至少勾选一个字符集': 'Select at least one character set',
         '两步验证密钥': 'TOTP secret',
+        '取消': 'Cancel',
+        '显示/隐藏': 'Show / hide',
         # 详情对话框动作与提示
         '复制': 'Copy',
         '显示': 'Show',
