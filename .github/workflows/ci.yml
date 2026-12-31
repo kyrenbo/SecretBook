@@ -42,17 +42,34 @@ jobs:
     # 桌面 Qt 级守口：样式表是否真的被 Qt 解析并画出来。字符串断言发现不了这类问题——
     # 全局主题曾因模板双花括号被 Qt 静默丢弃，而当时的 QSS 用例全绿。
     # 单独一个 job：不拖慢单元测试矩阵，也不给没装 PySide6 的矩阵添系统依赖
-    name: Desktop UI (PySide6, offscreen)
+    # 桌面界面代码只在 3.12 上跑过，而主矩阵在 3.9 上跑却不装 PySide6、导不进 ui/：
+    # 两个 job 各缺一半，ui/ 与 utils/ 里依赖 Qt 的模块从未在 3.9 上被执行过。
+    # utils/session_guard.py 的 `int | None` 注解因此在 3.9 上导入即崩，却一直是绿的。
+    name: Desktop UI (PySide6 ${{ matrix.pyside }}, Python ${{ matrix.python-version }}, offscreen)
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # README 声明的最低版本：PySide6 自 6.11 起不再提供 3.9 的 wheel，须钉到仍支持的最后一个版本
+          - python-version: "3.9"
+            pyside: ">=6.7,<6.11"
+          - python-version: "3.12"
+            pyside: ">=6.7,<7"
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: python -m pip install cryptography pytest "PySide6>=6.7,<7"
+        run: python -m pip install cryptography pytest "PySide6${{ matrix.pyside }}"
+
+      # 把所有依赖 Qt 的非测试模块逐个导入一遍。注解写法、循环导入这类问题在导入期就暴露，
+      # 不需要构造窗口，也不受各测试文件自己的收集条件影响。
+      - name: Import every Qt-dependent module (catches version-specific syntax)
+        run: python tools/import_all_qt_modules.py
 
       - name: Run desktop tests
         env:
