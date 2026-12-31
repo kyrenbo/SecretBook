@@ -51,7 +51,7 @@ class LoginDialog(QDialog):
 
     def setup_ui(self):
         IconManager.set_window_icon(self)
-        self.setWindowTitle(_t('密码本') + ' - 登录')
+        self._retranslate_window_title()
         self.setFixedSize(400, 350)  # 减少高度，因为移除了一个复选框
         self.setModal(True)
 
@@ -60,34 +60,34 @@ class LoginDialog(QDialog):
         layout.setContentsMargins(30, 30, 30, 30)
 
         # 标题
-        title = QLabel(_t('🔐 密码管理'))
-        title.setAlignment(Qt.AlignCenter)
-        title.setFont(QFont('Microsoft YaHei', 20, QFont.Bold))
-        title.setStyleSheet(f"color: {_c('text.secondary')};")
-        layout.addWidget(title)
+        self.title_label = QLabel(_t('🔐 密码管理'))
+        self.title_label.setAlignment(Qt.AlignCenter)
+        self.title_label.setFont(QFont('Microsoft YaHei', 20, QFont.Bold))
+        self.title_label.setStyleSheet(f"color: {_c('text.secondary')};")
+        layout.addWidget(self.title_label)
 
         # 表单
         form_layout = QFormLayout()
         form_layout.setSpacing(7)
 
-        # 用户名标签
-        username_label = QLabel(_t('用户名:'))
-        username_label.setFont(QFont('Microsoft YaHei', 12))
-        username_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
+        # 用户名标签。标签存到 self 上：切换语言时直接重设文字，不必靠比对当前文案去认控件。
+        self.username_label = QLabel(_t('用户名:'))
+        self.username_label.setFont(QFont('Microsoft YaHei', 12))
+        self.username_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
 
         self.username_edit = QLineEdit()
-        self.username_edit.setPlaceholderText('请输入用户名')
-        form_layout.addRow(username_label, self.username_edit)
+        self.username_edit.setPlaceholderText(_t('请输入用户名'))
+        form_layout.addRow(self.username_label, self.username_edit)
 
         # 密码标签
-        password_label = QLabel(_t('密码:'))
-        password_label.setFont(QFont('Microsoft YaHei', 12))
-        password_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
+        self.password_label = QLabel(_t('密码:'))
+        self.password_label.setFont(QFont('Microsoft YaHei', 12))
+        self.password_label.setStyleSheet(f"color: {_c('text.secondary')}; font-weight: 500;")
 
         self.password_edit = QLineEdit()
         self.password_edit.setEchoMode(QLineEdit.Password)
-        self.password_edit.setPlaceholderText('请输入密码')
-        form_layout.addRow(password_label, self.password_edit)
+        self.password_edit.setPlaceholderText(_t('请输入密码'))
+        form_layout.addRow(self.password_label, self.password_edit)
 
         layout.addLayout(form_layout)
 
@@ -125,10 +125,10 @@ class LoginDialog(QDialog):
         button_layout = QHBoxLayout()
         button_layout.setSpacing(30)
 
-        self.login_btn = QPushButton('登录')
+        self.login_btn = QPushButton(_t('登录'))
         self.login_btn.clicked.connect(self.login)
 
-        self.register_btn = QPushButton('注册')
+        self.register_btn = QPushButton(_t('注册'))
         self.register_btn.clicked.connect(self.register)
 
         button_layout.addWidget(self.login_btn)
@@ -199,24 +199,32 @@ class LoginDialog(QDialog):
         set_language(lang)
         self._retranslate()
 
+    def _retranslate_window_title(self):
+        self.setWindowTitle(_t('密码本 - 登录'))
+
     def _retranslate(self):
-        """语言切换后重设登录页已渲染文案（轻量 retranslate，不重建对话框）"""
+        """语言切换后重设登录页已渲染文案（轻量 retranslate，不重建对话框）。
+
+        此前这里靠比对控件的当前文案来认标签（`cur in ('用户名:', 'Username:')` …），
+        既脆，又只覆盖了三个标签和「记住密码」——两个按钮、两个输入框提示和窗口标题
+        切到英文后仍是中文。现在每个控件都存了引用，直接重设。
+        """
+        self._retranslate_window_title()
+        self.title_label.setText(_t('🔐 密码管理'))
+        self.username_label.setText(_t('用户名:'))
+        self.password_label.setText(_t('密码:'))
+        self.username_edit.setPlaceholderText(_t('请输入用户名'))
+        self.password_edit.setPlaceholderText(_t('请输入密码'))
         self.remember_password_cb.setText(_t('记住密码'))
-        for lbl in self.findChildren(QLabel):
-            cur = lbl.text()
-            if cur in ('用户名:', 'Username:'):
-                lbl.setText(_t('用户名:'))
-            elif cur in ('密码:', 'Password:'):
-                lbl.setText(_t('密码:'))
-            elif '密码管理' in cur or 'Password Manager' in cur:
-                lbl.setText(_t('🔐 密码管理'))
+        self.login_btn.setText(_t('登录'))
+        self.register_btn.setText(_t('注册'))
 
     def login(self):
         username = self.username_edit.text().strip()
         password = self.password_edit.text()
 
         if not username or not password:
-            self.show_message(QMessageBox.Warning, '警告', '请输入用户名和密码')
+            self.show_message(QMessageBox.Warning, _t('警告'), _t('请输入用户名和密码'))
             return
 
         if self.data_manager.login_user(username, password):
@@ -225,7 +233,7 @@ class LoginDialog(QDialog):
             self.accept()
         else:
             self.seclog.record('login_failure', '登录失败（凭据错误）')
-            self.show_message(QMessageBox.Warning, '登录失败', '用户名或密码错误')
+            self.show_message(QMessageBox.Warning, _t('登录失败'), _t('用户名或密码错误'))
             self.password_edit.clear()
 
     def register(self):
@@ -233,15 +241,15 @@ class LoginDialog(QDialog):
         password = self.password_edit.text()
 
         if not username or not password:
-            self.show_message(QMessageBox.Warning, '警告', '请输入用户名和密码')
+            self.show_message(QMessageBox.Warning, _t('警告'), _t('请输入用户名和密码'))
             return
 
         if len(password) < 6:
-            self.show_message(QMessageBox.Warning, '警告', '密码长度至少6位')
+            self.show_message(QMessageBox.Warning, _t('警告'), _t('密码长度至少6位'))
             return
 
         if self.data_manager.register_user(username, password):
-            self.show_message(QMessageBox.Information, '注册成功', '用户注册成功，请登录')
+            self.show_message(QMessageBox.Information, _t('注册成功'), _t('用户注册成功，请登录'))
             self.password_edit.clear()
         else:
-            self.show_message(QMessageBox.Warning, '注册失败', '用户名已存在')
+            self.show_message(QMessageBox.Warning, _t('注册失败'), _t('用户名已存在'))

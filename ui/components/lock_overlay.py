@@ -9,6 +9,8 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
+from utils.i18n import t
+
 # 锁屏专用固定深色（不随主题）：遮罩底/面板底/面板边/正文/弱文本/输入底/按钮底/按钮悬停
 LOCK_COLORS = {
     'mask_bg': '#1e2229',
@@ -67,9 +69,9 @@ class LockOverlayWidget(QWidget):
         panel_layout.setContentsMargins(28, 24, 28, 24)
         panel_layout.setSpacing(10)
 
-        title = QLabel('🔒  已锁定')
-        title.setObjectName('lockTitle')
-        title.setAlignment(Qt.AlignCenter)
+        self._title = QLabel(t('🔒  已锁定'))
+        self._title.setObjectName('lockTitle')
+        self._title.setAlignment(Qt.AlignCenter)
         self._user_label = QLabel('')
         self._user_label.setObjectName('lockUser')
         self._user_label.setAlignment(Qt.AlignCenter)
@@ -77,7 +79,7 @@ class LockOverlayWidget(QWidget):
         self._pwd_input = QLineEdit()
         self._pwd_input.setObjectName('lockInput')
         self._pwd_input.setEchoMode(QLineEdit.Password)
-        self._pwd_input.setPlaceholderText('输入主密码解锁')
+        self._pwd_input.setPlaceholderText(t('输入主密码解锁'))
         self._pwd_input.returnPressed.connect(self._submit)
         self._hint = QLabel('')
         self._hint.setObjectName('lockHint')
@@ -85,14 +87,14 @@ class LockOverlayWidget(QWidget):
         self._hint.setWordWrap(True)
 
         btn_row = QHBoxLayout()
-        btn = QPushButton('解锁')
-        btn.setObjectName('lockBtn')
-        btn.clicked.connect(self._submit)
+        self._btn = QPushButton(t('解锁'))
+        self._btn.setObjectName('lockBtn')
+        self._btn.clicked.connect(self._submit)
         btn_row.addStretch(1)
-        btn_row.addWidget(btn)
+        btn_row.addWidget(self._btn)
         btn_row.addStretch(1)
 
-        panel_layout.addWidget(title)
+        panel_layout.addWidget(self._title)
         panel_layout.addWidget(self._user_label)
         panel_layout.addWidget(self._pwd_input)
         panel_layout.addWidget(self._hint)
@@ -110,17 +112,44 @@ class LockOverlayWidget(QWidget):
         """进入锁定呈现：清输入、显用户名、聚焦密码框"""
         self._pwd_input.clear()
         self._hint.clear()
-        self._user_label.setText(f'当前用户：{username}')
+        self._username = username
+        self._user_label.setText(self._user_text(username))
         self.show()
         self.raise_()
         self._pwd_input.setFocus()
+
+    # ---------- 文案（全部走 t()，语言切换时由 retranslate 重设） ----------
+
+    # 两个参数都故意不给默认值：漏传时立刻 TypeError，而不是悄悄显示成「剩余尝试次数：0」。
+    @staticmethod
+    def _user_text(username: str) -> str:
+        return t('当前用户：{}').format(username)
+
+    @staticmethod
+    def _hint_text(remaining: int) -> str:
+        return t('主密码错误，剩余尝试次数：{}').format(remaining)
+
+    def retranslate(self):
+        """语言切换：重设锁定页上所有可见文案。
+
+        带变量的两处（当前用户、剩余次数）按最后一次呈现的状态重算；
+        锁定页隐藏或尚未呈现过时，它们是空的，重设后也是空的。
+        """
+        self._title.setText(t('🔒  已锁定'))
+        self._pwd_input.setPlaceholderText(t('输入主密码解锁'))
+        self._btn.setText(t('解锁'))
+        if getattr(self, '_username', None):
+            self._user_label.setText(self._user_text(self._username))
+        if getattr(self, '_remaining', None) is not None and self._hint.text():
+            self._hint.setText(self._hint_text(self._remaining))
 
     def disengage(self):
         self.hide()
 
     def show_failure(self, remaining: int):
         """解锁失败反馈：剩余次数提示 + 全选便于重输"""
-        self._hint.setText(f'主密码错误，剩余尝试次数：{remaining}')
+        self._remaining = remaining
+        self._hint.setText(self._hint_text(remaining))
         self._pwd_input.selectAll()
         self._pwd_input.setFocus()
 

@@ -19,8 +19,28 @@ LOCALES: dict[str, dict[str, str]] = {
         '用户名:': 'Username:',
         '密码:': 'Password:',
         '记住密码': 'Remember password',
-        '登录': 'Unlock Vault',
+        # 「登录」的译文曾是「Unlock Vault」，但那是一条从没人用过的条目（登录按钮当时没有接入翻译），
+        # 结果按钮接入后差点显示成 Unlock Vault。登录页的「登录」是 Sign in。
+        '登录': 'Sign in',
+        '注册': 'Register',
+        '密码本 - 登录': 'SecretBook - Sign in',
+        # 「请输入用户名」「请输入密码」两条早已在表里（见下方统计对话框一组），不重复登记。
+        '请输入用户名和密码': 'Please enter your username and password',
+        '用户名或密码错误': 'Incorrect username or password',
+        '登录失败': 'Sign-in failed',
+        '密码长度至少6位': 'The password must be at least 6 characters',
+        '注册成功': 'Registered',
+        '注册失败': 'Registration failed',
+        '用户注册成功，请登录': 'Account created. Please sign in.',
+        '用户名已存在': 'That username is already taken',
+        '警告': 'Warning',
         '用户名或主密码错误': 'Incorrect username or master password',
+        # 锁屏遮罩（带 {} 的是模板，调用处再 .format）
+        '🔒  已锁定': '🔒  Locked',
+        '输入主密码解锁': 'Enter your master password to unlock',
+        '解锁': 'Unlock',
+        '当前用户：{}': 'Current user: {}',
+        '主密码错误，剩余尝试次数：{}': 'Wrong master password. Attempts left: {}',
         # 菜单
         '文件': 'File',
         '工具': 'Tools',

@@ -22,6 +22,12 @@ QtWidgets = pytest.importorskip('PySide6.QtWidgets', reason='桌面 UI 测试需
 QtCore = pytest.importorskip('PySide6.QtCore', reason='桌面 UI 测试需要 PySide6')
 QtGui = pytest.importorskip('PySide6.QtGui', reason='桌面 UI 测试需要 PySide6')
 
+# 依赖 PySide6 的界面模块只能在上面三行 importorskip 之后导入：没装 PySide6 的环境在那里整组 skip。
+from ui.components.lock_overlay import LockOverlayWidget  # noqa: E402
+from ui.login_dialog import LoginDialog  # noqa: E402
+from utils.data_manager import DataManager  # noqa: E402
+from utils.i18n import set_language  # noqa: E402
+
 PASSWORDS = [
     {'id': 1, 'website': 'GitHub', 'username': 'a', 'password': 'Str0ng!Passw0rd#2026',
      'totp_secret': '', 'notes': '', 'updated_at': '2026-12-01', 'created_at': '2026-12-01'},
@@ -416,3 +422,129 @@ class TestDialogLayouts:
                     framed.append((label.text(), painted))
         assert not framed, f'卡片里的标签被套上了边框: {framed}'
         dashboard.close()
+
+
+class TestLanguageSwitchLeavesNoChinese:
+    """切到英文后，页面上不该还留着中文。
+
+    此前登录页的切换逻辑靠比对控件的当前文案来认标签，只覆盖了三个标签和「记住密码」：
+    两个按钮、两个输入框提示和窗口标题切到英文后仍是中文（实测 5 处）。
+    这里不看实现，只看结果——把真实的控件建出来，切换语言，读每个控件上的字。
+    """
+
+    CJK = __import__('re').compile(r'[\u4e00-\u9fff]')
+
+    @pytest.fixture
+    def isolated_settings(self, tmp_path_factory):
+        """QSettings 指到临时目录：登录页启动时会读记住的用户名密码，不碰用户的真实设置。"""
+        QtCore.QSettings.setDefaultFormat(QtCore.QSettings.IniFormat)
+        QtCore.QSettings.setPath(QtCore.QSettings.IniFormat, QtCore.QSettings.UserScope,
+                                 str(tmp_path_factory.mktemp('qsettings')))
+        yield
+
+    @pytest.fixture(autouse=True)
+    def restore_language(self):
+        """用例结束把语言切回中文，不影响后面的用例。"""
+        set_language('zh')
+        yield
+        set_language('zh')
+
+    @staticmethod
+    def _visible_texts(widget):
+        """控件树里所有会显示给用户的文字：窗口标题、标签、按钮、输入框提示。"""
+        out = [widget.windowTitle()]
+        out += [lbl.text() for lbl in widget.findChildren(QtWidgets.QLabel)]
+        out += [btn.text() for btn in widget.findChildren(QtWidgets.QPushButton)]
+        out += [cb.text() for cb in widget.findChildren(QtWidgets.QCheckBox)]
+        out += [edit.placeholderText() for edit in widget.findChildren(QtWidgets.QLineEdit)]
+        return [s for s in out if s]
+
+    def _assert_no_chinese(self, widget, where):
+        left = [s for s in self._visible_texts(widget) if self.CJK.search(s)]
+        assert not left, f'{where}切到英文后仍有中文: {left}'
+
+    def test_login_screen(self, app, isolated_settings, tmp_path):
+        set_language('zh')
+        dlg = LoginDialog(DataManager(str(tmp_path / 'vault')))
+        zh = self._visible_texts(dlg)
+        assert '登录' in zh and '注册' in zh, f'中文界面的按钮文案不应被改动: {zh}'
+
+        set_language('en')
+        dlg._retranslate()
+        self._assert_no_chinese(dlg, '登录页')
+        en = self._visible_texts(dlg)
+        assert 'Sign in' in en and 'Register' in en, en
+        assert dlg.windowTitle() == 'SecretBook - Sign in', dlg.windowTitle()
+        dlg.close()
+
+    def test_screens_built_in_english_are_english_from_the_start(self, app, isolated_settings, tmp_path):
+        """应用启动时语言已经是英文：控件一建出来就该是英文，不靠之后切换。
+
+        只测「切换后对不对」会漏掉一半：若某个控件构造时没用 t()，而 _retranslate() 里
+        又把它补上了，切换后看着是对的，但用户打开应用看到的第一眼是中文。
+        这里直接在英文下建控件，不调用任何 retranslate。
+        """
+        set_language('en')
+        dlg = LoginDialog(DataManager(str(tmp_path / 'vault')))
+        self._assert_no_chinese(dlg, '英文下启动的登录页')
+        dlg.close()
+
+        host = QtWidgets.QWidget()
+        overlay = LockOverlayWidget(host)
+        overlay.engage('alice')
+        overlay.show_failure(3)
+        self._assert_no_chinese(overlay, '英文下启动的锁屏页')
+        assert overlay._user_label.text() == 'Current user: alice', overlay._user_label.text()
+        assert overlay._hint.text().endswith('3'), overlay._hint.text()
+        host.close()
+
+    def test_login_messages_are_translated(self, app, isolated_settings, tmp_path, monkeypatch):
+        """登录/注册失败时弹出的消息框：标题和正文都走 t()。"""
+        set_language('en')
+        dlg = LoginDialog(DataManager(str(tmp_path / 'vault')))
+        shown = []
+        monkeypatch.setattr(dlg, 'show_message', lambda icon, title, message: shown.append((title, message)))
+
+        dlg.username_edit.setText('someone')
+        dlg.password_edit.setText('wrong-password')
+        dlg.login()
+        dlg.register()          # 该用户名刚注册过，会报「用户名已存在」
+        dlg.username_edit.clear()
+        dlg.password_edit.clear()
+        dlg.login()             # 空输入
+
+        assert len(shown) == 3, shown
+        for title, message in shown:
+            assert not self.CJK.search(title), (title, message)
+            assert not self.CJK.search(message), (title, message)
+        dlg.close()
+
+    def test_lock_overlay(self, app, isolated_settings):
+        set_language('zh')
+        host = QtWidgets.QWidget()
+        host.resize(800, 600)
+        overlay = LockOverlayWidget(host)
+        overlay.engage('alice')
+        overlay.show_failure(2)
+        assert overlay._user_label.text() == '当前用户：alice', overlay._user_label.text()
+        assert '2' in overlay._hint.text(), overlay._hint.text()
+
+        set_language('en')
+        overlay.retranslate()
+        self._assert_no_chinese(overlay, '锁屏页')
+        # 带变量的两处：用户名和剩余次数必须原样带过去，不能丢成空或 0。
+        assert overlay._user_label.text() == 'Current user: alice', overlay._user_label.text()
+        assert overlay._hint.text().endswith('2'), overlay._hint.text()
+        assert overlay._btn.text() == 'Unlock', overlay._btn.text()
+        host.close()
+
+    def test_lock_overlay_helper_requires_its_argument(self):
+        """_user_text / _hint_text 故意不给参数默认值。
+
+        它们曾带默认值（'' 与 0），调用处漏传也不报错，锁屏上会显示成
+        「剩余尝试次数：0」。不给默认值，漏传立刻 TypeError。
+        """
+        with pytest.raises(TypeError):
+            LockOverlayWidget._user_text()
+        with pytest.raises(TypeError):
+            LockOverlayWidget._hint_text()
