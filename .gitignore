@@ -9,6 +9,9 @@ wheels/
 .idea
 .python-version
 
+# PyInstaller 按 README 的命令打包时会在仓库根目录生成的 spec 文件
+*.spec
+
 # Virtual environments
 .venv
 

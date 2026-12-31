@@ -73,9 +73,11 @@ SecretBook 认真对待密码安全。v1.1 完成了全面安全加固（详见 
 ```bash
 git clone https://github.com/kyrenbo/SecretBook.git
 cd SecretBook
-pip install PySide6 cryptography
+pip install PySide6 cryptography pyperclip
 python main.py
 ```
+
+`pyperclip` 只被 Web 版用到：不装也能运行桌面版，Web 版的「复制」按钮不可用，其余功能正常。
 
 ### Web 版（可选）
 
@@ -96,6 +98,10 @@ python main_web.py --selftest   # 视觉验收：一次性临时数据目录 + �
 pip install pyinstaller
 python -m PyInstaller --onefile --icon=assets/app.ico --windowed main.py
 ```
+
+命令会输出一大串日志，最后两行是 `Building EXE from EXE-00.toc completed successfully.` 和 `Build complete! The results are available in: ...\dist`。**这就是成功了。** 可执行文件是 `dist\main.exe`，可以直接拷到别的电脑上运行，不需要安装 Python。
+
+打包过程会在仓库根目录留下一个 `main.spec`，在 `build\` 目录留下中间文件。这两个都可以删除，不影响 `dist\main.exe`。
 
 ### v1.0 老用户升级
 
@@ -164,7 +170,7 @@ ruff check .  # 代码检查
 ```bash
 git clone https://github.com/kyrenbo/SecretBook.git
 cd SecretBook
-pip install PySide6 cryptography
+pip install PySide6 cryptography pyperclip
 python main.py
 ```
 

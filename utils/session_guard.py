@@ -6,6 +6,8 @@
     # 在 QApplication 事件过滤器中把用户活动喂给 guard.note_activity()
 """
 
+from __future__ import annotations
+
 from PySide6.QtCore import QObject, QTimer, Signal
 
 
