@@ -58,3 +58,28 @@ class TestEveryLiteralTIsRegistered:
         """en 表的值不能含中文（宁缺毋假：没翻译就不登记，回退中文）"""
         bad = [k for k, v in LOCALES['en'].items() if CJK.search(v)]
         assert not bad, f'en 表的译文里还有中文: {bad}'
+
+
+class TestEnTableHasNoDuplicateKeys:
+    """en 表的 key 不能重复。
+
+    Python 的字典字面量遇到重复 key 不报错，后一个悄悄覆盖前一个——译文一样时看不出问题，
+    不一样时生效的是哪一个全看书写顺序。这次是 ruff 的通用规则（F601）碰巧抓到的；
+    单独守一条，下次报错更直接。
+    """
+
+    def test_no_key_appears_twice(self):
+        src = (ROOT / 'utils' / 'i18n.py').read_text(encoding='utf-8')
+        tree = ast.parse(src)
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
+                    and node.target.id == 'LOCALES' and isinstance(node.value, ast.Dict)):
+                for k, v in zip(node.value.keys, node.value.values):
+                    if isinstance(k, ast.Constant) and k.value == 'en' and isinstance(v, ast.Dict):
+                        seen: dict[str, int] = {}
+                        for key_node in v.keys:
+                            if isinstance(key_node, ast.Constant):
+                                seen.setdefault(key_node.value, 0)
+                                seen[key_node.value] += 1
+                        dup = sorted(k2 for k2, c in seen.items() if c > 1)
+                        assert not dup, f'en 表里这些 key 登记了不止一次: {dup}'

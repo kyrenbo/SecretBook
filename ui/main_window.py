@@ -591,6 +591,9 @@ class MainWindow(QMainWindow):
     def on_language_changed(self, lang: str):
         """语言切换：重建菜单栏（菜单文案全走 t()，重建即重刷）并提示"""
         self.menu_manager.retranslate_menus(self.menuBar())
+        overlay = getattr(self, 'lock_overlay', None)
+        if overlay is not None:
+            overlay.retranslate()
         self.statusBar().showMessage(
             'Language switched to ' + ('English' if lang == 'en' else '中文'), 3000)
 
