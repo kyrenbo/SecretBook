@@ -147,9 +147,17 @@ LOCALES: dict[str, dict[str, str]] = {
         '← 上一步': '← Back',
         '取消': 'Cancel',
         '请输入 {w}（区分大小写）': 'Type {w} (case-sensitive)',
+        '即将导出 {n} 条密码记录为 CSV 明文文件。':
+            'About to export {n} password entries as a plaintext CSV file.',
+        '明文 CSV 意味着：': 'A plaintext CSV means:',
+        '• 任何能读取该文件的程序/人都能拿到你的<b>全部密码</b>':
+            '• Anyone who can read this file gets <b>all of your passwords</b>',
+        '• 文件内容不受本应用加密保护，也无法撤回':
+            "• Its contents are not covered by this app's encryption and cannot be recalled",
+        '• Excel 打开时需警惕公式注入（本应用已做防护转义）':
+            '• Beware of formula injection when opening in Excel (this app escapes formulas)',
         '输入 EXPORT（区分大小写）以解锁导出：':
             'Type EXPORT (case-sensitive) to unlock the export:',
-        '取消': 'Cancel',
         '显示/隐藏': 'Show / hide',
         # 详情对话框动作与提示
         '复制': 'Copy',

@@ -68,15 +68,17 @@ class CsvWarningDialog(QDialog):
         self._stage = 1
         self.layout_root.addWidget(self._base_title(t('⚠️ 这将导出完全明文的密码')))
 
+        # 动态条数用模板 key 过表（与「请输入 {w}」同款模式）；文案分段各自成 key，HTML 结构留在调用处
+        c = design_tokens.color
         body = QLabel(
-            f'<div style="background:{design_tokens.color(ThemeManager.current(), "status.danger.soft")};'
-    f'border:2px solid {design_tokens.color(ThemeManager.current(), "status.danger")};'
+            f'<div style="background:{c(ThemeManager.current(), "status.danger.soft")};'
+            f'border:2px solid {c(ThemeManager.current(), "status.danger")};'
             f'border-radius:8px; padding:14px;">'
-            f'<b>即将导出 {len(self.passwords)} 条密码记录为 CSV 明文文件。</b><br><br>'
-            f'明文 CSV 意味着：<br>'
-            f'• 任何能读取该文件的程序/人都能拿到你的<b>全部密码</b><br>'
-            f'• 文件内容不受本应用加密保护，也无法撤回<br>'
-            f'• Excel 打开时需警惕公式注入（本应用已做防护转义）</div>')
+            f'<b>{t("即将导出 {n} 条密码记录为 CSV 明文文件。").replace("{n}", str(len(self.passwords)))}</b><br><br>'
+            f'{t("明文 CSV 意味着：")}<br>'
+            f'• {t("任何能读取该文件的程序/人都能拿到你的<b>全部密码</b>")}<br>'
+            f'• {t("文件内容不受本应用加密保护，也无法撤回")}<br>'
+            f'• {t("Excel 打开时需警惕公式注入（本应用已做防护转义）")}</div>')
         body.setWordWrap(True)
         self.layout_root.addWidget(body)
 
