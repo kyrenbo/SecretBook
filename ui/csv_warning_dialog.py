@@ -38,7 +38,7 @@ class CsvWarningDialog(QDialog):
 
     def setup_ui(self):
         IconManager.set_window_icon(self)
-        self.setWindowTitle('⚠️ 高危操作：明文导出')
+        self.setWindowTitle(t('⚠️ 高危操作：明文导出'))
         self.setFixedSize(520, 420)
         self.setModal(True)
 
@@ -68,15 +68,17 @@ class CsvWarningDialog(QDialog):
         self._stage = 1
         self.layout_root.addWidget(self._base_title(t('⚠️ 这将导出完全明文的密码')))
 
+        # 动态条数用模板 key 过表（与「请输入 {w}」同款模式）；文案分段各自成 key，HTML 结构留在调用处
+        c = design_tokens.color
         body = QLabel(
-            f'<div style="background:{design_tokens.color(ThemeManager.current(), "status.danger.soft")};'
-    f'border:2px solid {design_tokens.color(ThemeManager.current(), "status.danger")};'
+            f'<div style="background:{c(ThemeManager.current(), "status.danger.soft")};'
+            f'border:2px solid {c(ThemeManager.current(), "status.danger")};'
             f'border-radius:8px; padding:14px;">'
-            f'<b>即将导出 {len(self.passwords)} 条密码记录为 CSV 明文文件。</b><br><br>'
-            f'明文 CSV 意味着：<br>'
-            f'• 任何能读取该文件的程序/人都能拿到你的<b>全部密码</b><br>'
-            f'• 文件内容不受本应用加密保护，也无法撤回<br>'
-            f'• Excel 打开时需警惕公式注入（本应用已做防护转义）</div>')
+            f'<b>{t("即将导出 {n} 条密码记录为 CSV 明文文件。").replace("{n}", str(len(self.passwords)))}</b><br><br>'
+            f'{t("明文 CSV 意味着：")}<br>'
+            f'{t("• 任何能读取该文件的程序/人都能拿到你的<b>全部密码</b>")}<br>'
+            f'{t("• 文件内容不受本应用加密保护，也无法撤回")}<br>'
+            f'{t("• Excel 打开时需警惕公式注入（本应用已做防护转义）")}</div>')
         body.setWordWrap(True)
         self.layout_root.addWidget(body)
 
@@ -110,7 +112,7 @@ class CsvWarningDialog(QDialog):
         self._stage = 3
         self.layout_root.addWidget(self._base_title(t('最后一步：输入确认词')))
 
-        hint = QLabel(t(f'输入 {_CONFIRM_WORD}（区分大小写）以解锁导出：'))
+        hint = QLabel(t('输入 {w}（区分大小写）以解锁导出：').replace('{w}', _CONFIRM_WORD))
         hint.setWordWrap(True)
         self.layout_root.addWidget(hint)
 
@@ -128,13 +130,13 @@ class CsvWarningDialog(QDialog):
     def _verify_and_accept(self):
         """校验确认词：EXPORT 完全匹配才接受对话框（导出由 main_window 执行）"""
         if self.confirm_edit.text() != _CONFIRM_WORD:
-            self.confirm_hint.setText(f'请输入 {_CONFIRM_WORD}（区分大小写）')
+            self.confirm_hint.setText(t('请输入 {w}（区分大小写）').replace('{w}', _CONFIRM_WORD))
             return
         self.accept()
 
     def _add_nav_buttons(self, continue_label='继续', custom_extra: QWidget = None):
         btn_row = QHBoxLayout()
-        back_btn = QPushButton('← 上一步')
+        back_btn = QPushButton(t('← 上一步'))
         back_btn.clicked.connect(
             self._show_stage1 if self._stage == 2 else self._show_stage2)
         btn_row.addWidget(back_btn)
@@ -142,7 +144,7 @@ class CsvWarningDialog(QDialog):
         if custom_extra is not None:
             custom_extra.setStyleSheet(StyleManager.get_button_style())
             btn_row.addWidget(custom_extra)
-        cancel_btn = QPushButton('取消')
+        cancel_btn = QPushButton(t('取消'))
         cancel_btn.setStyleSheet(StyleManager.get_secondary_button_style())
         cancel_btn.clicked.connect(self.reject)
         btn_row.addWidget(cancel_btn)
