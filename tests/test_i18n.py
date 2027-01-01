@@ -123,7 +123,12 @@ class TestRound3Coverage:
                    '验证码', '（空）']
     CSV_KEYS: ClassVar[list[str]] = ['⚠️ 这将导出完全明文的密码', '请确认你了解以下风险',
                 '最后一步：输入确认词', '我了解导出的 CSV 文件包含全部密码明文，并自行承担保管责任',
-                '继续']
+                '继续', '⚠️ 高危操作：明文导出', '← 上一步', '取消',
+                '请输入 {w}（区分大小写）', '输入 {w}（区分大小写）以解锁导出：',
+                '即将导出 {n} 条密码记录为 CSV 明文文件。', '明文 CSV 意味着：',
+                '• 任何能读取该文件的程序/人都能拿到你的<b>全部密码</b>',
+                '• 文件内容不受本应用加密保护，也无法撤回',
+                '• Excel 打开时需警惕公式注入（本应用已做防护转义）']
 
     def test_detail_keys_registered(self):
         missing = [k for k in self.DETAIL_KEYS if k not in LOCALES['en']]

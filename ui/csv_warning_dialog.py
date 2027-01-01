@@ -76,9 +76,9 @@ class CsvWarningDialog(QDialog):
             f'border-radius:8px; padding:14px;">'
             f'<b>{t("即将导出 {n} 条密码记录为 CSV 明文文件。").replace("{n}", str(len(self.passwords)))}</b><br><br>'
             f'{t("明文 CSV 意味着：")}<br>'
-            f'• {t("任何能读取该文件的程序/人都能拿到你的<b>全部密码</b>")}<br>'
-            f'• {t("文件内容不受本应用加密保护，也无法撤回")}<br>'
-            f'• {t("Excel 打开时需警惕公式注入（本应用已做防护转义）")}</div>')
+            f'{t("• 任何能读取该文件的程序/人都能拿到你的<b>全部密码</b>")}<br>'
+            f'{t("• 文件内容不受本应用加密保护，也无法撤回")}<br>'
+            f'{t("• Excel 打开时需警惕公式注入（本应用已做防护转义）")}</div>')
         body.setWordWrap(True)
         self.layout_root.addWidget(body)
 
@@ -112,7 +112,7 @@ class CsvWarningDialog(QDialog):
         self._stage = 3
         self.layout_root.addWidget(self._base_title(t('最后一步：输入确认词')))
 
-        hint = QLabel(t(f'输入 {_CONFIRM_WORD}（区分大小写）以解锁导出：'))
+        hint = QLabel(t('输入 {w}（区分大小写）以解锁导出：').replace('{w}', _CONFIRM_WORD))
         hint.setWordWrap(True)
         self.layout_root.addWidget(hint)
 
