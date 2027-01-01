@@ -142,6 +142,13 @@ LOCALES: dict[str, dict[str, str]] = {
         '输入验证': 'Input validation',
         '请至少勾选一个字符集': 'Select at least one character set',
         '两步验证密钥': 'TOTP secret',
+        # CSV 明文导出三段式
+        '⚠️ 高危操作：明文导出': '⚠️ High-risk operation: plaintext export',
+        '← 上一步': '← Back',
+        '取消': 'Cancel',
+        '请输入 {w}（区分大小写）': 'Type {w} (case-sensitive)',
+        '输入 EXPORT（区分大小写）以解锁导出：':
+            'Type EXPORT (case-sensitive) to unlock the export:',
         '取消': 'Cancel',
         '显示/隐藏': 'Show / hide',
         # 详情对话框动作与提示

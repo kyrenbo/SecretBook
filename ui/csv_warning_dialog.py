@@ -38,7 +38,7 @@ class CsvWarningDialog(QDialog):
 
     def setup_ui(self):
         IconManager.set_window_icon(self)
-        self.setWindowTitle('⚠️ 高危操作：明文导出')
+        self.setWindowTitle(t('⚠️ 高危操作：明文导出'))
         self.setFixedSize(520, 420)
         self.setModal(True)
 
@@ -128,13 +128,13 @@ class CsvWarningDialog(QDialog):
     def _verify_and_accept(self):
         """校验确认词：EXPORT 完全匹配才接受对话框（导出由 main_window 执行）"""
         if self.confirm_edit.text() != _CONFIRM_WORD:
-            self.confirm_hint.setText(f'请输入 {_CONFIRM_WORD}（区分大小写）')
+            self.confirm_hint.setText(t('请输入 {w}（区分大小写）').replace('{w}', _CONFIRM_WORD))
             return
         self.accept()
 
     def _add_nav_buttons(self, continue_label='继续', custom_extra: QWidget = None):
         btn_row = QHBoxLayout()
-        back_btn = QPushButton('← 上一步')
+        back_btn = QPushButton(t('← 上一步'))
         back_btn.clicked.connect(
             self._show_stage1 if self._stage == 2 else self._show_stage2)
         btn_row.addWidget(back_btn)
@@ -142,7 +142,7 @@ class CsvWarningDialog(QDialog):
         if custom_extra is not None:
             custom_extra.setStyleSheet(StyleManager.get_button_style())
             btn_row.addWidget(custom_extra)
-        cancel_btn = QPushButton('取消')
+        cancel_btn = QPushButton(t('取消'))
         cancel_btn.setStyleSheet(StyleManager.get_secondary_button_style())
         cancel_btn.clicked.connect(self.reject)
         btn_row.addWidget(cancel_btn)
