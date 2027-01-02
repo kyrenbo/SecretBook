@@ -485,7 +485,7 @@ class MainWindow(QMainWindow):
         if self.privacy.is_active():
             self._privacy_effect.setOpacity(0.03)
             remaining = self.privacy.remaining_sec()
-            self.statusBar().showMessage(f'防肩窥模式中…{remaining:.0f}s', 1000)
+            self.statusBar().showMessage(_t('防肩窥模式中…{s}s').replace('{s}', f'{remaining:.0f}'), 1000)
             self._privacy_timer.start()
         else:
             self._privacy_effect.setOpacity(1.0)
@@ -515,9 +515,8 @@ class MainWindow(QMainWindow):
             return
         if self.clip_guard.is_sensitive(text):
             reply = QMessageBox.question(
-                self, '剪贴板安全提醒',
-                '检测到剪贴板中可能残留上次复制的密码。\n\n'
-                '是否立即清除剪贴板？',
+                self, _t('剪贴板安全提醒'),
+                _t('检测到剪贴板中可能残留上次复制的密码。\n\n是否立即清除剪贴板？'),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
             if reply == QMessageBox.Yes:
                 QApplication.clipboard().clear()
@@ -536,7 +535,7 @@ class MainWindow(QMainWindow):
     def export_csv_plaintext(self):
         """导出明文 CSV：强警告三重确认 → 文件对话框 → 写盘"""
         if not self.passwords:
-            QMessageBox.information(self, '提示', '没有密码数据可以导出')
+            QMessageBox.information(self, _t('提示'), _t('没有密码数据可以导出'))
             return
         warning = CsvWarningDialog(self.passwords, self)
         if warning.exec() != CsvWarningDialog.Accepted:
@@ -553,7 +552,7 @@ class MainWindow(QMainWindow):
             self.seclog.record('csv_plaintext_export', f'导出明文 CSV：{file_path}',
                                count=len(self.passwords))
         except OSError as e:
-            QMessageBox.critical(self, '导出失败', f'写文件失败：{e}')
+            QMessageBox.critical(self, _t('导出失败'), f'{_t("写文件失败")}：{e}')
             return
         QMessageBox.warning(
             self, '导出完成',
@@ -576,7 +575,7 @@ class MainWindow(QMainWindow):
         ThemeManager.apply_to_app(QApplication.instance())
         self.apply_styles()   # 主窗口组件级样式跟随新主题重渲染
         self.statusBar().showMessage(
-            '主题已切换为「' + ('深色' if theme == 'dark' else '浅色') + '」', 3000)
+            _t('主题已切换为「{theme}」').replace('{theme}', _t('深色') if theme == 'dark' else _t('浅色')), 3000)
 
     def on_tray_minimize_setting(self, enabled: int):
         """托盘最小化开关热更新"""
