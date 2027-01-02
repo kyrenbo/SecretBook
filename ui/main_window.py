@@ -117,7 +117,7 @@ class MainWindow(QMainWindow):
         self.privacy = PrivacyModeState(duration_sec=3)
         self._privacy_effect = QGraphicsOpacityEffect(self)
         self._privacy_effect.setOpacity(1.0)
-        privacy_shortcut = QAction('防肩窥模式', self)
+        privacy_shortcut = QAction(_t('防肩窥模式'), self)
         privacy_shortcut.setShortcut('Ctrl+Shift+H')
         privacy_shortcut.triggered.connect(self.toggle_privacy_mode)
         self.addAction(privacy_shortcut)
@@ -139,11 +139,11 @@ class MainWindow(QMainWindow):
         self.lock_overlay = LockOverlayWidget(self.centralWidget())
         self.lock_overlay.hide()
         self.lock_overlay.unlock_attempted.connect(self._on_unlock_attempted)
-        quick_k = QAction('快速搜索', self)
+        quick_k = QAction(_t('快速搜索'), self)
         quick_k.setShortcut('Ctrl+K')
         quick_k.triggered.connect(self._open_quick_search)
         self.addAction(quick_k)
-        lock_shortcut = QAction('锁定屏幕', self)
+        lock_shortcut = QAction(_t('锁定屏幕'), self)
         lock_shortcut.setShortcut('Ctrl+L')
         lock_shortcut.triggered.connect(self.engage_lock_overlay)
         self.addAction(lock_shortcut)
@@ -170,8 +170,9 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(_t('已解锁'), 3000)
         elif escalate:
             self.lock_overlay.disengage()
+            n = self.lock_state.max_attempts
             self.seclog.record('lock_overlay',
-                               f'连续 {self.lock_state.max_attempts} 次解锁失败，升级强制注销')
+                               _t('连续 {n} 次解锁失败，升级强制注销').replace('{n}', str(n)))
             self.password_handler.force_logout()
         else:
             self.lock_overlay.show_failure(self.lock_state.remaining_attempts())
@@ -185,7 +186,7 @@ class MainWindow(QMainWindow):
 
     def setup_ui(self):
         """设置UI布局"""
-        self.setWindowTitle(f' 密码本 - {self.data_manager.current_user}')
+        self.setWindowTitle(f' {_t("密码本")} - {self.data_manager.current_user}')
 
         # 设置窗口图标
         IconManager.set_window_icon(self)
@@ -260,7 +261,8 @@ class MainWindow(QMainWindow):
         self._rail_buttons = []
         for tip, icon_name, _on in entries:
             b = QPushButton()
-            b.setToolTip(tip)
+            # tip 是逻辑哨兵（tip == '健康' 等比较），界面上显示的 tooltip 单独过表
+            b.setToolTip(_t(tip))
             b.setFixedSize(36, 36)
             b.setCursor(Qt.PointingHandCursor)
             b.setStyleSheet(
@@ -484,7 +486,7 @@ class MainWindow(QMainWindow):
         if self.privacy.is_active():
             self._privacy_effect.setOpacity(0.03)
             remaining = self.privacy.remaining_sec()
-            self.statusBar().showMessage(f'防肩窥模式中…{remaining:.0f}s', 1000)
+            self.statusBar().showMessage(_t('防肩窥模式中…{s}s').replace('{s}', f'{remaining:.0f}'), 1000)
             self._privacy_timer.start()
         else:
             self._privacy_effect.setOpacity(1.0)
@@ -514,9 +516,8 @@ class MainWindow(QMainWindow):
             return
         if self.clip_guard.is_sensitive(text):
             reply = QMessageBox.question(
-                self, '剪贴板安全提醒',
-                '检测到剪贴板中可能残留上次复制的密码。\n\n'
-                '是否立即清除剪贴板？',
+                self, _t('剪贴板安全提醒'),
+                _t('检测到剪贴板中可能残留上次复制的密码。\n\n是否立即清除剪贴板？'),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
             if reply == QMessageBox.Yes:
                 QApplication.clipboard().clear()
@@ -535,7 +536,7 @@ class MainWindow(QMainWindow):
     def export_csv_plaintext(self):
         """导出明文 CSV：强警告三重确认 → 文件对话框 → 写盘"""
         if not self.passwords:
-            QMessageBox.information(self, '提示', '没有密码数据可以导出')
+            QMessageBox.information(self, _t('提示'), _t('没有密码数据可以导出'))
             return
         warning = CsvWarningDialog(self.passwords, self)
         if warning.exec() != CsvWarningDialog.Accepted:
@@ -552,7 +553,7 @@ class MainWindow(QMainWindow):
             self.seclog.record('csv_plaintext_export', f'导出明文 CSV：{file_path}',
                                count=len(self.passwords))
         except OSError as e:
-            QMessageBox.critical(self, '导出失败', f'写文件失败：{e}')
+            QMessageBox.critical(self, _t('导出失败'), f'{_t("写文件失败")}：{e}')
             return
         QMessageBox.warning(
             self, '导出完成',
@@ -575,7 +576,7 @@ class MainWindow(QMainWindow):
         ThemeManager.apply_to_app(QApplication.instance())
         self.apply_styles()   # 主窗口组件级样式跟随新主题重渲染
         self.statusBar().showMessage(
-            '主题已切换为「' + ('深色' if theme == 'dark' else '浅色') + '」', 3000)
+            _t('主题已切换为「{theme}」').replace('{theme}', _t('深色') if theme == 'dark' else _t('浅色')), 3000)
 
     def on_tray_minimize_setting(self, enabled: int):
         """托盘最小化开关热更新"""
@@ -626,10 +627,10 @@ class MainWindow(QMainWindow):
                 and self.tray.isVisible()):
             event.ignore()
             self.hide()
-            self.tray.setToolTip(f'密码本 - {self.data_manager.current_user}')
+            self.tray.setToolTip(f'{_t("密码本")} - {self.data_manager.current_user}')
             self.tray.showMessage(
-                '密码本仍在运行',
-                '已最小化到系统托盘，双击托盘图标即可还原',
+                _t('密码本仍在运行'),
+                _t('已最小化到系统托盘，双击托盘图标即可还原'),
                 QSystemTrayIcon.MessageIcon.Information, 3000)
             return
 
