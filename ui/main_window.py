@@ -152,7 +152,7 @@ class MainWindow(QMainWindow):
         """Ctrl+L：进入遮罩锁定（开关关闭时忽略；幂等）"""
         settings = QSettings('SecretBook', 'AppSettings')
         if not read_enabled_setting(settings):
-            self.statusBar().showMessage('锁屏遮罩已在设置中关闭', 3000)
+            self.statusBar().showMessage(_t('锁屏遮罩已在设置中关闭'), 3000)
             return
         if not self.lock_state.engage():
             return
@@ -167,7 +167,7 @@ class MainWindow(QMainWindow):
         if unlocked:
             self.lock_overlay.disengage()
             self.seclog.record('lock_overlay', '遮罩解锁成功')
-            self.statusBar().showMessage('已解锁', 3000)
+            self.statusBar().showMessage(_t('已解锁'), 3000)
         elif escalate:
             self.lock_overlay.disengage()
             self.seclog.record('lock_overlay',
@@ -301,7 +301,7 @@ class MainWindow(QMainWindow):
 
     def setup_status_bar(self):
         """设置状态栏（SDS 令牌驱动）"""
-        self.statusBar().showMessage('就绪')
+        self.statusBar().showMessage(_t('就绪'))
         t = design_tokens.tokens(ThemeManager.current())
         self.statusBar().setStyleSheet(f"""
             QStatusBar {{
@@ -415,7 +415,7 @@ class MainWindow(QMainWindow):
         self.entry_list.update_data(self.passwords)
         self.detail_panel.show_empty()
         self.health_dashboard.rebuild(self.passwords)
-        self.statusBar().showMessage(f'共 {len(self.passwords)} 条密码记录')
+        self.statusBar().showMessage(_t('共 {n} 条密码记录').replace('{n}', str(len(self.passwords))))
 
         # 更新分类列表
         categories = list({pwd.get('category', '') for pwd in self.passwords if pwd.get('category')})
@@ -450,7 +450,7 @@ class MainWindow(QMainWindow):
 
         self.entry_list.update_data(filtered_passwords)
         self.detail_panel.show_empty()
-        self.statusBar().showMessage(f'显示 {len(filtered_passwords)} 条记录')
+        self.statusBar().showMessage(_t('显示 {n} 条记录').replace('{n}', str(len(filtered_passwords))))
 
     def filter_passwords_by_category(self, category):
         """按分类筛选密码"""
@@ -520,7 +520,7 @@ class MainWindow(QMainWindow):
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
             if reply == QMessageBox.Yes:
                 QApplication.clipboard().clear()
-                self.statusBar().showMessage('剪贴板已清除', 3000)
+                self.statusBar().showMessage(_t('剪贴板已清除'), 3000)
         # 恢复存档同步（guard 在启动时已从 QSettings 载入）
 
     def on_password_copied_with_hash(self, password: str):
@@ -602,7 +602,7 @@ class MainWindow(QMainWindow):
         current = QApplication.clipboard().text()
         if self._copied_secret and current == self._copied_secret:
             QApplication.clipboard().clear()
-            self.statusBar().showMessage('剪贴板中的密码已自动清除', 3000)
+            self.statusBar().showMessage(_t('剪贴板中的密码已自动清除'), 3000)
         self._copied_secret = None
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
@@ -617,7 +617,7 @@ class MainWindow(QMainWindow):
         """空闲超时触发：提示后强制回登录界面"""
         self.seclog.record('auto_lock', '空闲超时自动锁定')
         self.session_guard.stop()
-        self.statusBar().showMessage('长时间无操作，已自动锁定', 3000)
+        self.statusBar().showMessage(_t('长时间无操作，已自动锁定'), 3000)
         self.password_handler.force_logout()
 
     def closeEvent(self, event):
@@ -640,16 +640,16 @@ class MainWindow(QMainWindow):
     def show_about(self):
         """显示关于对话框"""
         QMessageBox.about(
-            self, '关于密码本',
-            f'密码本 v{app_version()}\n\n'
-            '一个简单安全的密码管理工具\n\n'
-            '功能特点：\n'
-            '• 本地加密存储\n'
-            '• 用户账户管理\n'
-            '• 密码安全查看\n'
-            '• 一键复制功能\n'
-            '• 搜索过滤功能\n\n'
-            '开发：Python + PySide6'
+            self, _t('关于密码本'),
+            f'{_t("密码本")} v{app_version()}\n\n'
+            f'{_t("一个简单安全的密码管理工具")}\n\n'
+            f'{_t("功能特点：")}\n'
+            f'• {_t("本地加密存储")}\n'
+            f'• {_t("用户账户管理")}\n'
+            f'• {_t("密码安全查看")}\n'
+            f'• {_t("一键复制功能")}\n'
+            f'• {_t("搜索过滤功能")}\n\n'
+            f'{_t("开发：Python + PySide6")}'
         )
 
     def center_window(self):
