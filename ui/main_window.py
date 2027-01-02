@@ -260,7 +260,8 @@ class MainWindow(QMainWindow):
         self._rail_buttons = []
         for tip, icon_name, _on in entries:
             b = QPushButton()
-            b.setToolTip(tip)
+            # tip 是逻辑哨兵（tip == '健康' 等比较），界面上显示的 tooltip 单独过表
+            b.setToolTip(_t(tip))
             b.setFixedSize(36, 36)
             b.setCursor(Qt.PointingHandCursor)
             b.setStyleSheet(
