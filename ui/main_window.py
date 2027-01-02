@@ -171,7 +171,7 @@ class MainWindow(QMainWindow):
         elif escalate:
             self.lock_overlay.disengage()
             self.seclog.record('lock_overlay',
-                               f'连续 {self.lock_state.max_attempts} 次解锁失败，升级强制注销')
+                               _t('连续 {n} 次解锁失败，升级强制注销').replace('{n}', str(self.lock_state.max_attempts)))
             self.password_handler.force_logout()
         else:
             self.lock_overlay.show_failure(self.lock_state.remaining_attempts())
@@ -185,7 +185,7 @@ class MainWindow(QMainWindow):
 
     def setup_ui(self):
         """设置UI布局"""
-        self.setWindowTitle(f' 密码本 - {self.data_manager.current_user}')
+        self.setWindowTitle(f' {_t("密码本")} - {self.data_manager.current_user}')
 
         # 设置窗口图标
         IconManager.set_window_icon(self)
@@ -627,10 +627,10 @@ class MainWindow(QMainWindow):
                 and self.tray.isVisible()):
             event.ignore()
             self.hide()
-            self.tray.setToolTip(f'密码本 - {self.data_manager.current_user}')
+            self.tray.setToolTip(f'{_t("密码本")} - {self.data_manager.current_user}')
             self.tray.showMessage(
-                '密码本仍在运行',
-                '已最小化到系统托盘，双击托盘图标即可还原',
+                _t('密码本仍在运行'),
+                _t('已最小化到系统托盘，双击托盘图标即可还原'),
                 QSystemTrayIcon.MessageIcon.Information, 3000)
             return
 
