@@ -640,16 +640,16 @@ class MainWindow(QMainWindow):
     def show_about(self):
         """显示关于对话框"""
         QMessageBox.about(
-            self, '关于密码本',
-            f'密码本 v{app_version()}\n\n'
-            '一个简单安全的密码管理工具\n\n'
-            '功能特点：\n'
-            '• 本地加密存储\n'
-            '• 用户账户管理\n'
-            '• 密码安全查看\n'
-            '• 一键复制功能\n'
-            '• 搜索过滤功能\n\n'
-            '开发：Python + PySide6'
+            self, _t('关于密码本'),
+            f'{_t("密码本")} v{app_version()}\n\n'
+            f'{_t("一个简单安全的密码管理工具")}\n\n'
+            f'{_t("功能特点：")}\n'
+            f'• {_t("本地加密存储")}\n'
+            f'• {_t("用户账户管理")}\n'
+            f'• {_t("密码安全查看")}\n'
+            f'• {_t("一键复制功能")}\n'
+            f'• {_t("搜索过滤功能")}\n\n'
+            f'{_t("开发：Python + PySide6")}'
         )
 
     def center_window(self):
