@@ -170,8 +170,9 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(_t('已解锁'), 3000)
         elif escalate:
             self.lock_overlay.disengage()
+            n = self.lock_state.max_attempts
             self.seclog.record('lock_overlay',
-                               _t('连续 {n} 次解锁失败，升级强制注销').replace('{n}', str(self.lock_state.max_attempts)))
+                               _t('连续 {n} 次解锁失败，升级强制注销').replace('{n}', str(n)))
             self.password_handler.force_logout()
         else:
             self.lock_overlay.show_failure(self.lock_state.remaining_attempts())

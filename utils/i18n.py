@@ -108,6 +108,30 @@ LOCALES: dict[str, dict[str, str]] = {
         '一键复制功能': 'One-click copy',
         '搜索过滤功能': 'Search and filtering',
         '开发：Python + PySide6': 'Built with Python + PySide6',
+        # 快捷键 action / 图标轨 / 托盘
+        '防肩窥模式': 'Privacy mode',
+        '快速搜索': 'Quick search',
+        '锁定屏幕': 'Lock screen',
+        '条目': 'Entries',
+        '健康': 'Health',
+        '日志': 'Log',
+        '密码本仍在运行': 'Still running',
+        '已最小化到系统托盘，双击托盘图标即可还原':
+            'Minimized to tray; double-click the tray icon to restore',
+        '连续 {n} 次解锁失败，升级强制注销':
+            '{n} failed unlock attempts; signed out for safety',
+        # 消息框与状态栏
+        '防肩窥模式中…{s}s': 'Privacy mode… {s}s',
+        '剪贴板安全提醒': 'Clipboard security notice',
+        '检测到剪贴板中可能残留上次复制的密码。\n\n是否立即清除剪贴板？':
+            'The clipboard may still hold the password you copied.\n\nClear it now?',
+        '提示': 'Notice',
+        '没有密码数据可以导出': 'No password data to export',
+        '导出失败': 'Export failed',
+        '写文件失败': 'Failed to write the file',
+        '主题已切换为「{theme}」': 'Theme switched to {theme}',
+        '深色': 'Dark',
+        '浅色': 'Light',
         # 统计对话框
         '总条数': 'Total entries',
         '平均强度分': 'Avg. strength',
@@ -137,7 +161,6 @@ LOCALES: dict[str, dict[str, str]] = {
         '换一个': 'Regenerate',
         '使用此密码': 'Use this password',
         '清空生成历史': 'Clear generated history',
-        '提示': 'Notice',
         # 密码编辑对话框
         '添加密码': 'Add password',
         '编辑密码': 'Edit password',
