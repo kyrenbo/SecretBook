@@ -199,6 +199,28 @@ class TestRound5Coverage:
             assert key[:12] in src, f'password_dialog.py 源码已不含文案: {key}（改了要同步 en 表）'
 
 
+class TestRound7Coverage:
+    """第七轮埋点守口：主窗口状态栏与 About 域 key 全登记"""
+
+    ROUND7_KEYS: ClassVar[list[str]] = [
+        '就绪', '已解锁', '锁屏遮罩已在设置中关闭', '剪贴板已清除',
+        '剪贴板中的密码已自动清除', '长时间无操作，已自动锁定',
+        '共 {n} 条密码记录', '显示 {n} 条记录',
+        '关于密码本', '密码本', '一个简单安全的密码管理工具', '功能特点：',
+        '本地加密存储', '用户账户管理', '密码安全查看', '一键复制功能',
+        '搜索过滤功能', '开发：Python + PySide6',
+    ]
+
+    def test_round7_keys_registered_in_en(self):
+        missing = [k for k in self.ROUND7_KEYS if k not in LOCALES['en']]
+        assert not missing, f'en 表缺第七轮 key: {missing}'
+
+    def test_main_window_sources_match(self):
+        src = (Path(__file__).resolve().parent.parent / 'ui/main_window.py').read_text(encoding='utf-8')
+        for key in self.ROUND7_KEYS:
+            assert key[:12] in src, f'main_window.py 源码已不含文案: {key}（改了要同步 en 表）'
+
+
 class TestSettingsPersistence:
     """语言切换的 QSettings 持久化（登录页下拉与设置菜单共用 key）"""
 
